@@ -9,6 +9,7 @@ export 'src/runtime/option.dart';
 export 'src/runtime/resource.dart';
 export 'src/runtime/result.dart';
 export 'src/runtime/string.dart';
+export 'src/runtime/typed_ref.dart';
 
 // ignore: unused_import
 import 'src/embedder/exports.dart';
