@@ -99,6 +99,48 @@ pub struct LiftedFunction {
     pub options: CanonicalOptions,
     pub parameters: Vec<Param>,
     pub result: Option<Type>,
+    /// Where the flat core signature carries handles of resources this
+    /// component defines. The componentizer translates between the
+    /// canonical handle and the rep the program uses at these positions, so
+    /// this is absent for functions without such handles.
+    #[serde(skip_serializing_if = "HandleBoundaries::is_empty")]
+    pub handle_boundaries: HandleBoundaries,
+}
+
+/// Flat core positions whose values cross between canonical handles and the
+/// reps the program passes for resources this component defines.
+#[derive(Serialize, Debug, Default, Clone)]
+pub struct HandleBoundaries {
+    /// `borrow<T>` parameters: translated handle -> rep before the call.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub borrow_params: Vec<HandleBoundary>,
+    /// `own<T>` results: translated rep -> handle after the call.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub owned_results: Vec<HandleBoundary>,
+}
+
+impl HandleBoundaries {
+    fn is_empty(&self) -> bool {
+        self.borrow_params.is_empty() && self.owned_results.is_empty()
+    }
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct HandleBoundary {
+    /// The position in the flat core signature.
+    pub flat: usize,
+    /// The type id of the resource the handle belongs to.
+    pub resource: usize,
+}
+
+/// A resource type this component defines, exported through one of its
+/// exported interfaces.
+#[derive(Serialize, Debug)]
+pub struct ExportedResource {
+    /// The core export implementing the resource's drop path: the host
+    /// runtime calls it with the rep when it drops an owned handle, which is
+    /// what releases the referent from the guest's rep table.
+    pub dtor: String,
 }
 
 /// An component instance derived from lifted core functions.
@@ -107,6 +149,10 @@ pub struct ExportedInstance {
     #[serde(serialize_with = "serialize_interface")]
     pub implements: InterfaceId,
     pub functions: BTreeMap<String, LiftedFunction>,
+    /// Resources this component defines through this interface, keyed by
+    /// their type id. Absent when the interface defines no resources.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub resources: BTreeMap<usize, ExportedResource>,
 }
 
 fn serialize_interface<S: Serializer>(id: &InterfaceId, s: S) -> Result<S::Ok, S::Error> {

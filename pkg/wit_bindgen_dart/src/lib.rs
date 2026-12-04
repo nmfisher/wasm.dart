@@ -350,6 +350,107 @@ world root {
     }
 
     #[test]
+    fn exported_resource_gets_boundary_translation_glue() {
+        let mut resolve = Resolve::default();
+        let package = resolve
+            .push_str(
+                "resource-export.wit",
+                r#"
+package test:resource-export@0.1.0;
+
+interface registry {
+    resource token;
+    create: func(value: u32) -> own<token>;
+    read: func(value: borrow<token>) -> u32;
+}
+
+world root {
+    export registry;
+}
+"#,
+            )
+            .unwrap();
+        let world = resolve.select_world(&[package], Some("root")).unwrap();
+
+        let mut abi = ImportsAndExports::default();
+        let map = ImportMap::default();
+        let mut generator = DartWorldGenerator::new(&mut abi, &map);
+        let mut files = Files::default();
+        generator.generate(&mut resolve, world, &mut files).unwrap();
+        let source = generator.main.to_string();
+        drop(generator);
+
+        // The guest-side glue: a drop hook the componentizer's drop export
+        // delegates to, and a typed DefinedResource subclass carrying it.
+        assert!(
+            source.contains("void Function(int rep)? _registryTokenDrop;"),
+            "{source}"
+        );
+        assert!(
+            source.contains("@pragma('wasm:export', r'component_resource"),
+            "{source}"
+        );
+        assert!(
+            source.contains("base class RegistryTokenResource<S> extends"),
+            "{source}"
+        );
+        assert!(source.contains("_registryTokenDrop = drop;"), "{source}");
+
+        // The ABI side: the resource's drop export, and the flat positions
+        // the componentizer has to translate between handles and reps.
+        let export = abi
+            .exports
+            .iter()
+            .find(|export| !export.resources.is_empty())
+            .expect("the exported interface should register its resource");
+        let (resource, dtor) = &export.resources[0];
+        assert!(dtor.contains("component_resource"), "{dtor}");
+
+        let create = export
+            .functions
+            .iter()
+            .find(|function| function.function_name == "create")
+            .unwrap();
+        assert_eq!(
+            create.lifted.handle_boundaries.owned_results,
+            vec![crate::abi::HandleBoundary {
+                flat: 0,
+                resource: resource.index(),
+            }]
+        );
+        assert!(create.lifted.handle_boundaries.borrow_params.is_empty());
+
+        let read = export
+            .functions
+            .iter()
+            .find(|function| function.function_name == "read")
+            .unwrap();
+        assert!(read.lifted.handle_boundaries.owned_results.is_empty());
+        assert_eq!(
+            read.lifted.handle_boundaries.borrow_params,
+            vec![crate::abi::HandleBoundary {
+                flat: 0,
+                resource: resource.index(),
+            }]
+        );
+
+        // The guest imports nothing for owner resources: the boundary
+        // translation is the componentizer's job.
+        assert_eq!(
+            abi.imports
+                .iter()
+                .filter(|import| {
+                    matches!(
+                        import.definition,
+                        ImportedFunctionDefinition::ResourceDrop { .. }
+                    )
+                })
+                .count(),
+            0
+        );
+    }
+
+    #[test]
     fn playground() {
         print_definitions(
             "

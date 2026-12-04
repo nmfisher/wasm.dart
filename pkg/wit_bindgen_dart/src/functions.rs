@@ -28,6 +28,14 @@ pub struct DartFunctionGenerator<'a, 'd> {
     next_temporary: usize,
     pub options: CanonicalOptions,
     additional_imports: Vec<ImportedFunction>,
+    /// Flat parameter positions lifting a `borrow<T>` of a resource this
+    /// component defines, recorded while the export body is generated. The
+    /// componentizer translates handle -> rep at these positions.
+    owner_borrow_params: Vec<(usize, TypeId)>,
+    /// An unsupported shape encountered while emitting: the instruction
+    /// dispatcher cannot propagate errors, so it is parked here and the
+    /// world generator bails on it after the body is generated.
+    pending_error: Option<String>,
 }
 
 struct FinishedBlock {
@@ -81,7 +89,20 @@ impl<'a, 'd> DartFunctionGenerator<'a, 'd> {
             next_temporary: 0,
             options: Default::default(),
             additional_imports: Default::default(),
+            owner_borrow_params: Default::default(),
+            pending_error: None,
         }
+    }
+
+    /// Takes the flat parameter positions that carried a `borrow<T>` of a
+    /// resource this component defines, in generation order.
+    pub fn take_owner_borrow_params(&mut self) -> Vec<(usize, TypeId)> {
+        mem::take(&mut self.owner_borrow_params)
+    }
+
+    /// Takes an unsupported-shape error parked while emitting, if any.
+    pub fn take_pending_error(&mut self) -> Option<String> {
+        mem::take(&mut self.pending_error)
     }
 
     pub fn temporary_variable(&mut self) -> Rc<String> {
@@ -526,12 +547,54 @@ if ({is_err}.toBool()) {{
                     Handle::Own(id) => ("Owned", id, true),
                     Handle::Borrow(id) => ("Borrowed", id, false),
                 };
+                let handle_id = operands.pop().unwrap();
+
+                // Handles of resources this component defines cross the
+                // boundary as canonical handles while the program passes the
+                // rep: the componentizer translates between the two, so the
+                // flat position carrying one is a boundary. Only top-level
+                // positions (fed directly from a core argument) are
+                // supported.
+                let resource = resource_type_id(resolve, *id);
+                let owner_exported = match (&self.mode, resource) {
+                    (FunctionMode::Exported(mode), Some(resource)) => {
+                        !mode.imported_resource_ids.contains(&resource)
+                    }
+                    _ => false,
+                };
+                if owner_exported {
+                    if is_owned {
+                        self.pending_error = Some(format!(
+                            "own<{}> parameters of a resource this component defines \
+                             are not supported yet: receiving ownership back would need \
+                             an imported drop intrinsic",
+                            resolve.types[*id].name.as_deref().unwrap_or("<unnamed>")
+                        ));
+                    } else {
+                        match handle_id.trim_start_matches('p').parse::<usize>() {
+                            Ok(flat) => self
+                                .owner_borrow_params
+                                .push((flat, resource.expect("checked above"))),
+                            Err(_) => {
+                                self.pending_error = Some(format!(
+                                    "borrow<{}> nested inside another type of an \
+                                     exported function is not supported yet (only \
+                                     top-level parameters)",
+                                    resolve.types[*id].name.as_deref().unwrap_or("<unnamed>")
+                                ));
+                            }
+                        }
+                    }
+                }
+
                 let drop_import = if is_owned {
                     Some(self.drop_function(id))
                 } else {
                     let imported = match &self.mode {
                         FunctionMode::Exported(mode) => resource_type_id(resolve, *id)
-                            .is_some_and(|resource| mode.imported_resource_ids.contains(&resource)),
+                            .is_some_and(|resource| {
+                                mode.imported_resource_ids.contains(&resource)
+                            }),
                         _ => false,
                     };
                     if imported {
@@ -549,7 +612,6 @@ if ({is_err}.toBool()) {{
                 );
                 uwrite!(self.definition, "<");
                 self.definition.write_def_type(self.dart, resolve, id);
-                let handle_id = operands.pop().unwrap();
                 uwrite!(self.definition, ">({handle_id}.toIntUnsigned()");
                 if is_owned {
                     uwrite!(self.definition, ", {}", drop_import.as_ref().unwrap());

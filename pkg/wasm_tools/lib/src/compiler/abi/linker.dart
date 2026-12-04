@@ -1,7 +1,9 @@
 import 'package:collection/collection.dart';
 import 'package:logging/logging.dart';
 
+import '../../third_party/wasm_builder/wasm_builder.dart' as w;
 import '../components/component.dart';
+import '../components/definition.dart';
 import '../components/index_space.dart';
 import '../components/type.dart' as types;
 import '../components/type.dart';
@@ -12,17 +14,40 @@ final class Linker {
   final ComponentBuilder component;
   final CoreInstanceIndex? libc;
 
+  /// The drop export names for resources this component defines, keyed by
+  /// their resource type. The linker defines such resources itself (instead
+  /// of importing them) and attaches the drop export as the resource type's
+  /// destructor, which the host runtime calls when it drops an owned
+  /// handle.
+  final Map<AbiType, String> resourceDtorExports;
+
+  /// Core signatures of the program module's exports, keyed by export name.
+  /// Needed to build the resource wrapper modules, which import the
+  /// program's functions.
+  final Map<String, w.FunctionType> programExportTypes;
+
   final Map<AbiType, ComponentTypeIndex> _topLevelTypes = {};
   final Map<AbiInterface, ComponentTypeIndex> _interfaces = {};
   final Map<AbiInterface, ComponentInstanceIndex> _importedInstances = {};
+  final Map<AbiType, ComponentTypeIndex> _definedResources = {};
+  final Map<ComponentTypeIndex, CoreFunctionIndex> _resourceNewPrimitives = {};
   CoreMemoryIndex? _libcMemory;
   CoreFunctionIndex? _libcRealloc;
 
   CoreInstanceIndex? _program;
   final Map<String, CoreFunctionIndex> _programExports = {};
 
-  new(this.component, {this.libc, Logger? logger})
-    : logger = .detached('Linker');
+  new(
+    this.component, {
+    this.libc,
+    Logger? logger,
+    this.resourceDtorExports = const {},
+    this.programExportTypes = const {},
+  }) : logger = .detached('Linker');
+
+  /// The instantiated program, whose core exports back the lifted
+  /// functions and the resources' drop exports.
+  CoreInstanceIndex? get program => _program;
 
   set program(CoreInstanceIndex value) {
     _program = value;
@@ -83,24 +108,67 @@ final class Linker {
         existing: _topLevelTypes,
         type: type,
         resolveImport: (type) => importType(type),
-        resolveResource: (res) {
-          final instance = importInstance(res.owner);
-          final name = res.owner.exportedTypes.entries.firstWhereOrNull(
-            (e) => e.value == res,
-          );
-          if (name == null) {
-            throw ArgumentError(
-              'Illegal reference to unexported resource type',
-            );
-          }
-
-          return component.alias(
-            .componentType,
-            .instanceExport(instance, name.key),
-          );
-        },
+        resolveResource: resolveResource,
       ),
     );
+  }
+
+  ComponentTypeIndex resolveResource(ResourceAbiType res) {
+    // A resource this component defines is defined here, as a resource type
+    // carrying its drop export as the destructor; a resource defined by an
+    // imported interface is aliased from that instance.
+    final dtorExport = resourceDtorExports[res];
+    if (dtorExport != null) {
+      return _definedResources.putIfAbsent(res, () {
+        if (_program == null) {
+          throw StateError(
+            'Resource types this component defines can only be referenced '
+            'by exported functions (or by their drop exports); "$res" is '
+            'referenced before the program is instantiated.',
+          );
+        }
+
+        return component.addType(
+          ResourceType(false, programExport(dtorExport)),
+        );
+      });
+    }
+
+    final instance = importInstance(res.owner);
+    final name = res.owner.exportedTypes.entries.firstWhereOrNull(
+      (e) => e.value == res,
+    );
+    if (name == null) {
+      throw ArgumentError('Illegal reference to unexported resource type');
+    }
+
+    return component.alias(.componentType, .instanceExport(instance, name.key));
+  }
+
+  /// The core function type of the program export [name], needed to wrap
+  /// functions whose signatures carry resource handles.
+  w.FunctionType programExportType(String name) {
+    return programExportTypes[name] ??
+        (throw StateError(
+          'Missing core signature for program export "$name"; the '
+          'componentizer needs it to build a resource wrapper.',
+        ));
+  }
+
+  /// The `canon resource.new` core function for the resource [type]:
+  /// creates an owned handle for a rep the program hands out.
+  ///
+  /// The reverse direction needs no primitive: the canonical ABI hands the
+  /// rep over raw when a borrow of a resource the callee defines is passed
+  /// back in.
+  CoreFunctionIndex resourceNew(ComponentTypeIndex type) {
+    return _resourceNewPrimitives.putIfAbsent(type, () {
+      return component
+          .addCanonPrimitive(
+            (index) => ResourceNew(index, ModelTypeReference(type)),
+          )
+          .createdCoreFunction;
+    });
   }
 
   ComponentTypeIndex interfaceType(AbiInterface interface) {

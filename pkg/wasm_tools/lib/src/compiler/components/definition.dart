@@ -196,6 +196,21 @@ final class ResourceDrop extends CanonPrimitive {
   }
 }
 
+/// `canon resource.new`: creates an owned handle for a rep of the resource
+/// type, as the core function the wrapper uses to translate a rep the
+/// program hands out into the handle the host sees.
+final class ResourceNew extends CanonPrimitive {
+  final ModelTypeReference resourceType;
+
+  new(super.createdCoreFunction, this.resourceType);
+
+  @override
+  void serialize(w.Serializer s) {
+    s.writeByte(0x02);
+    resourceType.index.serialize(s);
+  }
+}
+
 final class TaskReturn extends CanonPrimitive with CanonicalHasOptions {
   final ModelTypeReference? returnType;
 
@@ -667,12 +682,17 @@ final class TypeDefinition extends ComponentDefinition {
         s.writeByte(0x65);
         _writeOptionalType(element, s);
       case ResourceType(:final destructor, :final hasInt64Representation):
+        // A defined resource: the representation is a *core* value type
+        // (i32/i64), not a component type, and the optional destructor core
+        // function is referenced behind a presence byte.
         s.writeByte(0x3f);
-        _writeType(
-          hasInt64Representation ? PrimitiveType.s64 : PrimitiveType.s64,
-          s,
-        );
-        if (destructor != null) destructor.serialize(s);
+        s.writeByte(hasInt64Representation ? 0x7e : 0x7f);
+        if (destructor case final dtor?) {
+          s.writeByte(0x01);
+          dtor.serialize(s);
+        } else {
+          s.writeByte(0x00);
+        }
       case FunctionType(:final async, :final parameters, :final result):
         s.writeByte(async ? 0x43 : 0x40);
         s.writeUnsigned(parameters.length);
