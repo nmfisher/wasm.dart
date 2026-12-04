@@ -62,6 +62,13 @@ void main() {
     expect(wat, contains('describe'));
     expect(wat, isNot(contains('(import "demo:cross/registry')));
     expect(wat, isNot(contains("(import 'demo:cross/registry")));
+    // M2 note: ExportedInterface.instantiate (export.dart) skips
+    // ImportedAbiType on the consuming instance, so consumer's
+    // `use registry.{token}` is not re-exported as a `token` aliased from
+    // registry's instance - fine for M1's single-interface plugins, where a
+    // host never needs the aliased type export. A WIT host that expects the
+    // consumer instance to export the use-aliased type needs that re-export
+    // added; deferred to M2 by review (do not attempt here).
   });
 }
 
