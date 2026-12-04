@@ -1290,7 +1290,9 @@ _RegexpNode _endAnchored(_RegexpNode node) {
   if (node is _DotNode) return _ReverseDotNode(node);
   if (node is _ClassNode) return _ReverseClassNode(node);
   if (node is _BuiltinClassNode) return _ReverseBuiltinClassNode(node);
-  if (node is _LoneLeadSurrogateNode) return _ReverseLoneLeadSurrogateNode(node);
+  if (node is _LoneLeadSurrogateNode) {
+    return _ReverseLoneLeadSurrogateNode(node);
+  }
   if (node is _LoneTrailSurrogateNode) {
     return _ReverseLoneTrailSurrogateNode(node);
   }
