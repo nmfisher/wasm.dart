@@ -92,7 +92,13 @@ WasmStringImplementation jsonEncodeStringImpl(WasmStringImplementation source) {
   out.write(0, 0x22);
   var offset = 1;
   for (var i = 0; i < length; i++) {
-    offset = _writeEscaped(out, offset, source.codeUnitAtUnchecked(i), source, i);
+    offset = _writeEscaped(
+      out,
+      offset,
+      source.codeUnitAtUnchecked(i),
+      source,
+      i,
+    );
   }
   out.write(offset, 0x22);
   return Utf16String.unsafeWrap(out);
@@ -181,7 +187,9 @@ bool _isUnpairedSurrogateAt(WasmStringImplementation source, int index) {
   final isLow = c >= 0xDC00 && c <= 0xDFFF;
   if (!isHigh && !isLow) return false;
   if (isLow) return true;
-  final next = index + 1 < source.length ? source.codeUnitAtUnchecked(index + 1) : 0;
+  final next = index + 1 < source.length
+      ? source.codeUnitAtUnchecked(index + 1)
+      : 0;
   return !(next >= 0xDC00 && next <= 0xDFFF);
 }
 

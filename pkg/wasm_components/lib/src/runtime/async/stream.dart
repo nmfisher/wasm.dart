@@ -429,12 +429,7 @@ final class StreamReadState<T extends List<Object?>> {
       // blocked read's unwritten region holds no elements at all - so
       // the element region to free at close is always empty; only the
       // buffer itself is freed.
-      _vtable.freeBuffer(
-        pending.startPointer,
-        pending.totalLength,
-        0,
-        0,
-      );
+      _vtable.freeBuffer(pending.startPointer, pending.totalLength, 0, 0);
     }
 
     _vtable.dropReadable(_id);

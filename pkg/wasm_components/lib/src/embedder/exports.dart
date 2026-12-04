@@ -151,12 +151,17 @@ WasmExternRef f64ToString(WasmF64 value) {
 
 @pragma('wasm:export')
 WasmExternRef f64ToExponential(WasmF64 value) {
-  return doubleToExponentialWithFractionDigits(value.toDouble(), -1)
-      .externalize();
+  return doubleToExponentialWithFractionDigits(
+    value.toDouble(),
+    -1,
+  ).externalize();
 }
 
 @pragma('wasm:export')
-WasmExternRef f64ToExponentialWithFractionDigits(WasmF64 value, WasmI32 digits) {
+WasmExternRef f64ToExponentialWithFractionDigits(
+  WasmF64 value,
+  WasmI32 digits,
+) {
   return doubleToExponentialWithFractionDigits(
     value.toDouble(),
     digits.toIntSigned(),
@@ -165,8 +170,10 @@ WasmExternRef f64ToExponentialWithFractionDigits(WasmF64 value, WasmI32 digits) 
 
 @pragma('wasm:export')
 WasmExternRef f64ToPrecision(WasmF64 value, WasmI32 digits) {
-  return doubleToPrecision(value.toDouble(), digits.toIntSigned())
-      .externalize();
+  return doubleToPrecision(
+    value.toDouble(),
+    digits.toIntSigned(),
+  ).externalize();
 }
 
 @pragma('wasm:export')
@@ -192,8 +199,7 @@ WasmExternRef? doubleTryParse(WasmExternRef? string) {
 
 @pragma('wasm:export')
 WasmF64 tryParseResultGetDouble(WasmExternRef? parseResult) {
-  final result =
-      parseResult!.internalize().toObject() as _DoubleTryParseResult;
+  final result = parseResult!.internalize().toObject() as _DoubleTryParseResult;
   return WasmF64.fromDouble(result.value);
 }
 
@@ -432,6 +438,7 @@ WasmExternRef stackTraceToString(WasmExternRef? trace) {
   // machinery itself and lose the user's call chain.
   return stackTraceToStringImpl(trace).externalize();
 }
+
 @pragma('wasm:export')
 WasmExternRef jsonEncodeString(WasmExternRef? line) {
   return jsonEncodeStringImpl(WasmStringImplementation.fromExtern(line))
@@ -610,7 +617,10 @@ WasmExternRef regexpMatchGetGroupName(WasmExternRef? match, WasmI32 index) {
 }
 
 @pragma('wasm:export', 'regexpMatchGetGroupByName')
-WasmExternRef? regexpMatchGetGroupByName(WasmExternRef? match, WasmI32 nameIndex) {
+WasmExternRef? regexpMatchGetGroupByName(
+  WasmExternRef? match,
+  WasmI32 nameIndex,
+) {
   final m = match!.internalize().toObject() as EmbedderRegexpMatch;
   // Same index space as regexpMatchGetGroupName: the nameIndex-th named group.
   var remaining = nameIndex.toIntUnsigned();

@@ -157,8 +157,7 @@ final class ModuleTransformer {
     };
 
     for (final import in module.imports.all.toList()) {
-      if (import is w.ImportedFunction &&
-          _patchFunctions.containsKey(import)) {
+      if (import is w.ImportedFunction && _patchFunctions.containsKey(import)) {
         // The import was replaced by a stub or by an ABI import in the first
         // pass; the actual rewrite happens below.
         continue;
@@ -435,9 +434,7 @@ final class _PrintImports extends _ComponentImport {
     final stdoutInterface = abi.interfaces.putIfAbsent(stdoutName, () {
       return AbiInterface(stdoutName)
         ..exportedFunctions['write-via-stream'] = AbiFunction(
-          parameters: [
-            ('data', StreamAbiType(SimpleAbiType.primitive(.u8))),
-          ],
+          parameters: [('data', StreamAbiType(SimpleAbiType.primitive(.u8)))],
           result: FutureAbiType(ResultAbiType(error: errorCodeInStdout)),
         );
     });
@@ -461,7 +458,8 @@ final class _PrintImports extends _ComponentImport {
       CanonPrimitive Function(
         CoreFunctionIndex,
         component_types.ModelTypeReference,
-      ) create, {
+      )
+      create, {
       bool isAsync = false,
       bool usesMemory = false,
     }) {
@@ -477,8 +475,9 @@ final class _PrintImports extends _ComponentImport {
               StreamAbiType(SimpleAbiType.primitive(.u8)),
             );
 
-            final primitive = linker.component
-                .addCanonPrimitive((index) => create(index, streamType));
+            final primitive = linker.component.addCanonPrimitive(
+              (index) => create(index, streamType),
+            );
             if (primitive case final CanonicalHasOptions hasOptions) {
               options.applyTo(linker, hasOptions);
             }
@@ -488,10 +487,7 @@ final class _PrintImports extends _ComponentImport {
       );
     }
 
-    addStreamPrimitive(
-      'New',
-      (index, type) => StreamNew(index, type),
-    );
+    addStreamPrimitive('New', (index, type) => StreamNew(index, type));
     addStreamPrimitive(
       'Write',
       (index, type) => StreamWrite(index, type),
@@ -520,7 +516,8 @@ final class _PrintImports extends _ComponentImport {
       CanonPrimitive Function(
         CoreFunctionIndex,
         component_types.ModelTypeReference,
-      ) create, {
+      )
+      create, {
       bool isAsync = false,
       bool usesMemory = false,
     }) {
@@ -536,8 +533,9 @@ final class _PrintImports extends _ComponentImport {
               FutureAbiType(ResultAbiType(error: errorCodeInStdout)),
             );
 
-            final primitive = linker.component
-                .addCanonPrimitive((index) => create(index, futureType));
+            final primitive = linker.component.addCanonPrimitive(
+              (index) => create(index, futureType),
+            );
             if (primitive case final CanonicalHasOptions hasOptions) {
               options.applyTo(linker, hasOptions);
             }
@@ -679,7 +677,10 @@ final class _ClockImports extends _ComponentImport {
           ),
         );
       case 'wasi_iana_id':
-        if (!_ComponentImport.functionUsed(transformer, 'timeZoneNameForClampedSeconds')) {
+        if (!_ComponentImport.functionUsed(
+          transformer,
+          'timeZoneNameForClampedSeconds',
+        )) {
           _stubPtr(transformer, function);
           break;
         }
@@ -699,7 +700,10 @@ final class _ClockImports extends _ComponentImport {
           ),
         );
       case 'wasi_monotonic_now':
-        if (!_ComponentImport.functionUsed(transformer, 'monotonicClockTicks')) {
+        if (!_ComponentImport.functionUsed(
+          transformer,
+          'monotonicClockTicks',
+        )) {
           _stubReturningI64(transformer, function);
           break;
         }
@@ -714,8 +718,14 @@ final class _ClockImports extends _ComponentImport {
           ),
         );
       case 'wasi_monotonic_getResolution':
-        if (!_ComponentImport.functionUsed(transformer, 'monotonicClockFrequency') &&
-            !_ComponentImport.functionUsed(transformer, 'monotonicClockTicks')) {
+        if (!_ComponentImport.functionUsed(
+              transformer,
+              'monotonicClockFrequency',
+            ) &&
+            !_ComponentImport.functionUsed(
+              transformer,
+              'monotonicClockTicks',
+            )) {
           _stubReturningI64(transformer, function);
           break;
         }

@@ -13,10 +13,7 @@ import 'string.dart';
 /// pair of a UTF-16 buffer it allocated in linear memory through the
 /// module's own realloc.
 @pragma('wasm:import', 'component.implicitImport_stackTraceCaptureUtf16')
-external WasmVoid _captureTrace(
-  WasmI32 capacityUnits,
-  WasmI32 returnArea,
-);
+external WasmVoid _captureTrace(WasmI32 capacityUnits, WasmI32 returnArea);
 
 const _captureAlign = 4;
 
@@ -71,7 +68,8 @@ WasmStringImplementation? tryCaptureStackTrace() {
     WasmI32.fromInt(pointer),
     WasmI32.fromInt(2 * length),
     const WasmI32(2),
-  );  return Utf16String.unsafeWrap(units);
+  );
+  return Utf16String.unsafeWrap(units);
 }
 
 /// Renders the string that `stackTraceGetCurrent` captured.

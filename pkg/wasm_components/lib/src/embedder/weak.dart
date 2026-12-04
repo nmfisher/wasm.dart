@@ -27,17 +27,14 @@ final class _EncodedUnits {
 
 _EncodedUnits _writeUnits(WasmStringImplementation source) {
   final length = source.length;
-  final ptr = libc.mallocAligned(
-    const WasmI32(2),
-    WasmI32.fromInt(2 * length),
-  );
+  final ptr = libc.mallocAligned(const WasmI32(2), WasmI32.fromInt(2 * length));
   final address = ptr.toIntUnsigned();
   for (var i = 0; i < length; i++) {
     libc.memory.storeInt16(
       address + 2 * i,
       WasmI32.uint16FromInt(source.codeUnitAtUnchecked(i)),
       align: 1,
-      );
+    );
   }
   return _EncodedUnits(ptr, WasmI32.fromInt(length));
 }
