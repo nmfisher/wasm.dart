@@ -107,10 +107,28 @@ final class Linker {
         definitions: component,
         existing: _topLevelTypes,
         type: type,
-        resolveImport: (type) => importType(type),
+        resolveImport: resolveUsedType,
         resolveResource: resolveResource,
       ),
     );
+  }
+
+  /// Resolves a type referenced through another interface's `use` for a
+  /// top-level signature (a lifted function's parameters or result).
+  ///
+  /// A `use` of a *resource* is the resource itself: a handle of it must
+  /// reference the resource type — defined here with its drop export when
+  /// this component defines the resource, aliased from the importing
+  /// instance otherwise. Going through [importType] instead would import the
+  /// defining interface, which for a resource this component itself exports
+  /// is an interface the component imports nowhere.
+  ComponentTypeIndex resolveUsedType(ImportedAbiType import) {
+    final target = import.definingInterface.exportedTypes[import.name];
+    if (target is ResourceAbiType) {
+      return resolveResource(target);
+    }
+
+    return importType(import);
   }
 
   ComponentTypeIndex resolveResource(ResourceAbiType res) {
