@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import 'abi/linker.dart';
+import '../third_party/wasm_builder/wasm_builder.dart' as w;
 import 'components/component.dart';
 import 'components/definition.dart';
 import 'hooks/builder.dart';
@@ -106,7 +107,17 @@ final class ComponentCompiler {
       final appDef = builder.defineModule(transformer.module);
 
       final libc = builder.coreInstantiate(.moduleAndArgs(libcDef, {}));
-      final linker = Linker(builder, libc: libc, logger: logger);
+      final programExportTypes = <String, w.FunctionType>{
+        for (final export in transformer.module.exports.exported)
+          if (export is w.FunctionExport) export.name: export.function.type,
+      };
+      final linker = Linker(
+        builder,
+        libc: libc,
+        logger: logger,
+        resourceDtorExports: abi.resourceDtorExports,
+        programExportTypes: programExportTypes,
+      );
       linker.program = builder.coreInstantiate(
         .moduleAndArgs(appDef, {
           'libc': libc,

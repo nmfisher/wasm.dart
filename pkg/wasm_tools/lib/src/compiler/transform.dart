@@ -82,6 +82,12 @@ final class ModuleTransformer {
       if (exported.options.postReturn case final pr?) expectedExports.add(pr);
     }
 
+    // The drop exports of resources this component defines are not ABI
+    // functions, but they must survive: the linker attaches each of them to
+    // its resource type as the destructor, and the host runtime calls it
+    // with the rep when it drops an owned handle.
+    expectedExports.addAll(abi.resourceDtorExports.values);
+
     _removeExports(expectedExports);
     _runMainOnInstantiation();
   }
@@ -151,8 +157,7 @@ final class ModuleTransformer {
     };
 
     for (final import in module.imports.all.toList()) {
-      if (import is w.ImportedFunction &&
-          _patchFunctions.containsKey(import)) {
+      if (import is w.ImportedFunction && _patchFunctions.containsKey(import)) {
         // The import was replaced by a stub or by an ABI import in the first
         // pass; the actual rewrite happens below.
         continue;
@@ -320,8 +325,11 @@ final class ModuleTransformer {
     final instructionsToInvokeMain = [
       if (module.start case final oldStart?) w.Call(oldStart),
 
-      w.I32Const(0),
-      w.ArrayNewDefault(argsArrayType),
+      // An empty argv array. `array.new_default` requires a defaultable
+      // element type, and the SDK's argv element type is not one (a
+      // non-nullable externref on newer SDKs); `array.new_fixed` with zero
+      // elements needs no values at all.
+      w.ArrayNewFixed(argsArrayType, 0),
       w.Call(mainFunction),
     ];
     final emptyFunctionType = module.types.defined
@@ -429,9 +437,7 @@ final class _PrintImports extends _ComponentImport {
     final stdoutInterface = abi.interfaces.putIfAbsent(stdoutName, () {
       return AbiInterface(stdoutName)
         ..exportedFunctions['write-via-stream'] = AbiFunction(
-          parameters: [
-            ('data', StreamAbiType(SimpleAbiType.primitive(.u8))),
-          ],
+          parameters: [('data', StreamAbiType(SimpleAbiType.primitive(.u8)))],
           result: FutureAbiType(ResultAbiType(error: errorCodeInStdout)),
         );
     });
@@ -455,7 +461,8 @@ final class _PrintImports extends _ComponentImport {
       CanonPrimitive Function(
         CoreFunctionIndex,
         component_types.ModelTypeReference,
-      ) create, {
+      )
+      create, {
       bool isAsync = false,
       bool usesMemory = false,
     }) {
@@ -471,8 +478,9 @@ final class _PrintImports extends _ComponentImport {
               StreamAbiType(SimpleAbiType.primitive(.u8)),
             );
 
-            final primitive = linker.component
-                .addCanonPrimitive((index) => create(index, streamType));
+            final primitive = linker.component.addCanonPrimitive(
+              (index) => create(index, streamType),
+            );
             if (primitive case final CanonicalHasOptions hasOptions) {
               options.applyTo(linker, hasOptions);
             }
@@ -482,10 +490,7 @@ final class _PrintImports extends _ComponentImport {
       );
     }
 
-    addStreamPrimitive(
-      'New',
-      (index, type) => StreamNew(index, type),
-    );
+    addStreamPrimitive('New', (index, type) => StreamNew(index, type));
     addStreamPrimitive(
       'Write',
       (index, type) => StreamWrite(index, type),
@@ -514,7 +519,8 @@ final class _PrintImports extends _ComponentImport {
       CanonPrimitive Function(
         CoreFunctionIndex,
         component_types.ModelTypeReference,
-      ) create, {
+      )
+      create, {
       bool isAsync = false,
       bool usesMemory = false,
     }) {
@@ -530,8 +536,9 @@ final class _PrintImports extends _ComponentImport {
               FutureAbiType(ResultAbiType(error: errorCodeInStdout)),
             );
 
-            final primitive = linker.component
-                .addCanonPrimitive((index) => create(index, futureType));
+            final primitive = linker.component.addCanonPrimitive(
+              (index) => create(index, futureType),
+            );
             if (primitive case final CanonicalHasOptions hasOptions) {
               options.applyTo(linker, hasOptions);
             }
@@ -673,7 +680,10 @@ final class _ClockImports extends _ComponentImport {
           ),
         );
       case 'wasi_iana_id':
-        if (!_ComponentImport.functionUsed(transformer, 'timeZoneNameForClampedSeconds')) {
+        if (!_ComponentImport.functionUsed(
+          transformer,
+          'timeZoneNameForClampedSeconds',
+        )) {
           _stubPtr(transformer, function);
           break;
         }
@@ -693,7 +703,10 @@ final class _ClockImports extends _ComponentImport {
           ),
         );
       case 'wasi_monotonic_now':
-        if (!_ComponentImport.functionUsed(transformer, 'monotonicClockTicks')) {
+        if (!_ComponentImport.functionUsed(
+          transformer,
+          'monotonicClockTicks',
+        )) {
           _stubReturningI64(transformer, function);
           break;
         }
@@ -708,8 +721,14 @@ final class _ClockImports extends _ComponentImport {
           ),
         );
       case 'wasi_monotonic_getResolution':
-        if (!_ComponentImport.functionUsed(transformer, 'monotonicClockFrequency') &&
-            !_ComponentImport.functionUsed(transformer, 'monotonicClockTicks')) {
+        if (!_ComponentImport.functionUsed(
+              transformer,
+              'monotonicClockFrequency',
+            ) &&
+            !_ComponentImport.functionUsed(
+              transformer,
+              'monotonicClockTicks',
+            )) {
           _stubReturningI64(transformer, function);
           break;
         }

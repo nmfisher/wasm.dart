@@ -134,12 +134,7 @@ DoubleParseResult tryParseDouble(WasmStringImplementation source) {
           source.codeUnitAtUnchecked(firstSignificant) == 0x30) {
         firstSignificant++;
       }
-      exponent = _parseSmallInt(
-        source,
-        firstSignificant,
-        eIndex,
-        eNegative,
-      );
+      exponent = _parseSmallInt(source, firstSignificant, eIndex, eNegative);
       explicitExponentDigits = eIndex - firstSignificant;
       index = eIndex;
     }
@@ -278,7 +273,9 @@ DoubleParseSuccess? _matchSpecialValue(
     return const DoubleParseSuccess(double.nan);
   }
   if (matchesWord('Infinity')) {
-    return DoubleParseSuccess(negative ? double.negativeInfinity : double.infinity);
+    return DoubleParseSuccess(
+      negative ? double.negativeInfinity : double.infinity,
+    );
   }
   return null;
 }

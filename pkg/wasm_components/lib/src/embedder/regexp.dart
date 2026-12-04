@@ -943,8 +943,12 @@ int? _tryLookbehind(
   for (final nodes in alternatives) {
     // The continuation only runs when the whole alternative matched; since
     // the alternative ends at the lookbehind's position, it stops there.
-    if (_ReverseSequence(nodes, nodes.length - 1, matcher, const _Halt())
-            .run(position) !=
+    if (_ReverseSequence(
+          nodes,
+          nodes.length - 1,
+          matcher,
+          const _Halt(),
+        ).run(position) !=
         null) {
       matched = true;
       break;
@@ -1256,12 +1260,13 @@ class _EndAnchoredNode extends _RegexpNode {
   int? matchAt(int end, _RegexpMatcher matcher, _MatchContinuation next) {
     // Candidates ascend from the input start (leftmost match wins), and a
     // greedy body matched forward from the leftmost fit is the longest.
-    for (var start = 0; start <= end; ) {
+    for (var start = 0; start <= end;) {
       final result = inner.matchAt(start, matcher, _AtEnd(end, start, next));
       if (result != null) return result;
       if (start == end) break;
-      final unit =
-          matcher.pattern.isUnicode ? matcher.codePointSizeAt(start) : 1;
+      final unit = matcher.pattern.isUnicode
+          ? matcher.codePointSizeAt(start)
+          : 1;
       start += unit;
     }
     return null;
@@ -1290,7 +1295,9 @@ _RegexpNode _endAnchored(_RegexpNode node) {
   if (node is _DotNode) return _ReverseDotNode(node);
   if (node is _ClassNode) return _ReverseClassNode(node);
   if (node is _BuiltinClassNode) return _ReverseBuiltinClassNode(node);
-  if (node is _LoneLeadSurrogateNode) return _ReverseLoneLeadSurrogateNode(node);
+  if (node is _LoneLeadSurrogateNode) {
+    return _ReverseLoneLeadSurrogateNode(node);
+  }
   if (node is _LoneTrailSurrogateNode) {
     return _ReverseLoneTrailSurrogateNode(node);
   }
@@ -1516,7 +1523,13 @@ class _RepeatBackwards extends _MatchContinuation {
   /// Iterations taken so far (for the remaining `max`).
   final int taken;
 
-  _RepeatBackwards(this.inner, this.matcher, this.next, this.remainingMin, this.taken);
+  _RepeatBackwards(
+    this.inner,
+    this.matcher,
+    this.next,
+    this.remainingMin,
+    this.taken,
+  );
 
   /// Enters the repetition right-to-left at [end]: the first (rightmost)
   /// iteration ends at [end].
@@ -1537,13 +1550,17 @@ class _RepeatBackwards extends _MatchContinuation {
       final done = next.run(position);
       if (done != null) return done;
     }
-    final saved = _saveCaptures(matcher, inner.firstCapture, inner.captureCount);
+    final saved = _saveCaptures(
+      matcher,
+      inner.firstCapture,
+      inner.captureCount,
+    );
     // The body iteration has to end exactly at [position]: match it
     // forwards from every candidate start (leftmost first, so a greedy
     // body is taken leftmost-longest, like the VM) and accept only the
     // candidate that lands on [position], resuming the repetition at that
     // candidate.
-    for (var start = 0; start <= position; ) {
+    for (var start = 0; start <= position;) {
       final bodyResult = inner.atom.matchAt(
         start,
         matcher,
@@ -1551,8 +1568,9 @@ class _RepeatBackwards extends _MatchContinuation {
       );
       if (bodyResult != null) return bodyResult;
       if (start == position) break;
-      final unit =
-          matcher.pattern.isUnicode ? matcher.codePointSizeAt(start) : 1;
+      final unit = matcher.pattern.isUnicode
+          ? matcher.codePointSizeAt(start)
+          : 1;
       start += unit;
     }
     _restoreCaptures(matcher, inner.firstCapture, saved);

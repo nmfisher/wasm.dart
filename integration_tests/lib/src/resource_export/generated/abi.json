@@ -1,0 +1,200 @@
+{
+  "imports": [],
+  "exports": [
+    {
+      "implements": 0,
+      "functions": {
+        "create": {
+          "exported_name": "component_0",
+          "options": {
+            "uses_memory": false,
+            "uses_strings": false,
+            "uses_realloc": false,
+            "is_async": false,
+            "uses_callback": false
+          },
+          "parameters": [
+            {
+              "name": "value",
+              "type": "u32"
+            }
+          ],
+          "result": 2,
+          "handle_boundaries": {
+            "owned_results": [
+              {
+                "flat": 0,
+                "resource": 0
+              }
+            ]
+          }
+        },
+        "dropped-count": {
+          "exported_name": "component_3",
+          "options": {
+            "uses_memory": false,
+            "uses_strings": false,
+            "uses_realloc": false,
+            "is_async": false,
+            "uses_callback": false
+          },
+          "parameters": [],
+          "result": "u32"
+        },
+        "last-dropped-rep": {
+          "exported_name": "component_2",
+          "options": {
+            "uses_memory": false,
+            "uses_strings": false,
+            "uses_realloc": false,
+            "is_async": false,
+            "uses_callback": false
+          },
+          "parameters": [],
+          "result": "u32"
+        },
+        "read": {
+          "exported_name": "component_1",
+          "options": {
+            "uses_memory": false,
+            "uses_strings": false,
+            "uses_realloc": false,
+            "is_async": false,
+            "uses_callback": false
+          },
+          "parameters": [
+            {
+              "name": "value",
+              "type": 1
+            }
+          ],
+          "result": "u32",
+          "handle_boundaries": {
+            "borrow_params": [
+              {
+                "flat": 0,
+                "resource": 0
+              }
+            ]
+          }
+        }
+      },
+      "resources": {
+        "0": {
+          "dtor": "component_resource0_dtor"
+        }
+      }
+    }
+  ],
+  "world": {
+    "worlds": [
+      {
+        "name": "root",
+        "imports": {},
+        "exports": {
+          "interface-0": {
+            "interface": {
+              "id": 0
+            }
+          }
+        },
+        "package": 0
+      }
+    ],
+    "interfaces": [
+      {
+        "name": "registry",
+        "types": {
+          "token": 0
+        },
+        "functions": {
+          "create": {
+            "name": "create",
+            "kind": "freestanding",
+            "params": [
+              {
+                "name": "value",
+                "type": "u32"
+              }
+            ],
+            "result": 2,
+            "docs": {
+              "contents": "Hands a token out to the host as an owned handle: the host can hold,\nidentity-compare and pass it back, and the referent never serializes\nthrough linear memory."
+            }
+          },
+          "read": {
+            "name": "read",
+            "kind": "freestanding",
+            "params": [
+              {
+                "name": "value",
+                "type": 1
+              }
+            ],
+            "result": "u32",
+            "docs": {
+              "contents": "Reads a token the host passes back (a borrow) and reports the value\nit was created with."
+            }
+          },
+          "last-dropped-rep": {
+            "name": "last-dropped-rep",
+            "kind": "freestanding",
+            "params": [],
+            "result": "u32",
+            "docs": {
+              "contents": "The rep of the owned handle the host dropped last, for tests."
+            }
+          },
+          "dropped-count": {
+            "name": "dropped-count",
+            "kind": "freestanding",
+            "params": [],
+            "result": "u32",
+            "docs": {
+              "contents": "How many owned handles the host has dropped, for tests."
+            }
+          }
+        },
+        "package": 0
+      }
+    ],
+    "types": [
+      {
+        "name": "token",
+        "kind": "resource",
+        "owner": {
+          "interface": 0
+        }
+      },
+      {
+        "name": null,
+        "kind": {
+          "handle": {
+            "borrow": 0
+          }
+        },
+        "owner": null
+      },
+      {
+        "name": null,
+        "kind": {
+          "handle": {
+            "own": 0
+          }
+        },
+        "owner": null
+      }
+    ],
+    "packages": [
+      {
+        "name": "demo:component",
+        "interfaces": {
+          "registry": 0
+        },
+        "worlds": {
+          "root": 0
+        }
+      }
+    ]
+  }
+}

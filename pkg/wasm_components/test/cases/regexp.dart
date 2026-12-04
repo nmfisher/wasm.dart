@@ -20,8 +20,13 @@ void main() {
   ]);
 }
 
-RegExp _rx(String source, {bool m = false, bool i = false, bool s = false, bool u = false}) =>
-    RegExp(source, multiLine: m, caseSensitive: !i, unicode: u, dotAll: s);
+RegExp _rx(
+  String source, {
+  bool m = false,
+  bool i = false,
+  bool s = false,
+  bool u = false,
+}) => RegExp(source, multiLine: m, caseSensitive: !i, unicode: u, dotAll: s);
 
 void _basics(BaseResultCollector collector) {
   collector.recordBool(e: RegExp('a').hasMatch('abc'));
@@ -125,7 +130,8 @@ void _groups(BaseResultCollector collector) {
 }
 
 void _namedGroups(BaseResultCollector collector) {
-  final match = RegExp(r'(?<year>\d{4})-(?<month>\d{2})').firstMatch('2026-09')!;
+  final match = RegExp(r'(?<year>\d{4})-(?<month>\d{2})')
+      .firstMatch('2026-09')!;
   collector.recordString(e: match.namedGroup('year')!);
   collector.recordString(e: match.namedGroup('month')!);
   collector.recordInt(e: match.groupCount);

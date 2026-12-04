@@ -11,6 +11,12 @@ final class ProgramAbi {
   final List<ImportedFunction> imports = [];
   final List<ExportedInterface> exports = [];
 
+  /// The drop export names for resources this component defines, keyed by
+  /// their resource type: the linker attaches them as the resource types'
+  /// destructors so the host dropping an owned handle releases the
+  /// referent.
+  final Map<AbiType, String> resourceDtorExports = {};
+
   CoreInstanceIndex createImportInstance(Linker linker) {
     final inlineExports = <(String, Sort, Index)>[];
     for (final import in imports) {

@@ -19,5 +19,7 @@ void _stackTrace(BaseResultCollector collector) {
   final lines = trace.split('\n').where((l) => l.trim().isNotEmpty).toList();
   collector.recordBool(e: trace.isNotEmpty);
   collector.recordBool(e: lines.length >= 2);
-  collector.recordBool(e: trace.contains('_stackTrace') || trace.contains('main'));
+  collector.recordBool(
+    e: trace.contains('_stackTrace') || trace.contains('main'),
+  );
 }

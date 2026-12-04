@@ -14,13 +14,16 @@ use wit_bindgen_core::{
         guest_export_needs_post_return, lift_from_memory, lower_to_memory, post_return,
     },
     uwrite, uwriteln,
-    wit_parser::{InterfaceId, Resolve, SizeAlign, Type, TypeDefKind, TypeId, WorldItem, WorldKey},
+    wit_parser::{
+        Handle, InterfaceId, Resolve, SizeAlign, Type, TypeDefKind, TypeId, WorldItem, WorldKey,
+    },
 };
 
 use crate::{
     abi::{
-        CanonicalOptions, ImportedFromInstance, ImportedFunction, ImportedFunctionDefinition,
-        LiftedFunction, PackageAbiWithWorld,
+        CanonicalOptions, ExportedResource, HandleBoundary, HandleBoundaries,
+        ImportedFromInstance, ImportedFunction, ImportedFunctionDefinition, LiftedFunction,
+        PackageAbiWithWorld,
     },
     call_async::call_async_import,
     dart_source::{DartDefinition, DartSource, ImportMap, KnownDartUri},
@@ -36,6 +39,9 @@ pub struct ExportedInstance {
     pub class_name: Rc<String>,
     pub interface: InterfaceId,
     pub functions: Vec<ExportedCoreFunction>,
+    /// Resources this component defines through this interface: the type and
+    /// the core export name of its drop path.
+    pub resources: Vec<(TypeId, String)>,
 }
 
 impl ExportedInstance {
@@ -53,6 +59,18 @@ impl ExportedInstance {
         crate::abi::ExportedInstance {
             implements: self.interface,
             functions,
+            resources: self
+                .resources
+                .iter()
+                .map(|(id, dtor)| {
+                    (
+                        id.index(),
+                        ExportedResource {
+                            dtor: dtor.clone(),
+                        },
+                    )
+                })
+                .collect(),
         }
     }
 }
@@ -693,11 +711,82 @@ impl<'a> WorldGenerator for DartWorldGenerator<'a> {
             self.main.consume_definition(def);
         }
 
+        // Resources this component defines get the guest-side glue: the drop
+        // export the componentizer attaches to the resource type (the host
+        // runtime calls it with the rep when it drops an owned handle) and a
+        // typed subclass of the runtime's `DefinedResource` users instantiate
+        // once with their per-handle state.
+        let mut resources = Vec::new();
+        for &type_id in resolve.interfaces[iface].types.values() {
+            if !matches!(resolve.types[type_id].kind, TypeDefKind::Resource) {
+                continue;
+            }
+
+            let marker = self.main.define_resource(type_id, resolve);
+            let id_str = format!("{}", type_id.index());
+            let dtor_export = format!("component_resource{id_str}_dtor");
+            let local_marker = marker
+                .find('.')
+                .map(|dot| marker[dot + 1..].to_string())
+                .unwrap_or_else(|| marker.to_string());
+            let glue_name = format!("{local_marker}Resource");
+            let drop_slot = format!("_{}Drop", local_marker.to_lower_camel_case());
+            let resource_name = resolve.types[type_id]
+                .name
+                .as_deref()
+                .unwrap_or("<unnamed>");
+
+            let mut definition = DartDefinition::default();
+            let wasm_import = self.main.import(KnownDartUri::DartWasm);
+            let rt_import = self.main.import(KnownDartUri::PkgWasmComponents);
+            uwriteln!(
+                &mut definition,
+                "
+/// Drop hook for the `{resource_name}` resource this component defines.
+void Function(int rep)? {drop_slot};
+
+/// The drop path for the `{resource_name}` resource: the componentizer
+/// attaches this export to the resource type, and the host runtime calls it
+/// with the rep when it drops an owned handle - which is what releases the
+/// referent from the rep table.
+@pragma('wasm:export', r'{dtor_export}')
+{wasm_import}.WasmVoid _resourceDtor{id_str}({wasm_import}.WasmI32 rep) {{
+  {drop_slot}?.call(rep.toIntUnsigned());
+  return {wasm_import}.WasmVoid();
+}}
+
+/// Guest-side glue for the `{resource_name}` resource this component
+/// defines.
+///
+/// Instantiate once with the state stored per handle (for example
+/// `{glue_name}<MyState>()`) and keep the instance for the component's
+/// lifetime: handing out `own<{marker}>`, resolving `borrow<{marker}>` the
+/// host passes back, and the drop path are all wired through it. See the
+/// `DefinedResource` documentation for the semantics.
+base class {glue_name}<S> extends {rt_import}.DefinedResource<{marker}, S> {{
+  {glue_name}() {{
+    if ({drop_slot} != null) {{
+      throw StateError(
+        '{glue_name} was instantiated twice: instantiate it once and keep '
+        'the instance for the component lifetime.',
+      );
+    }}
+    {drop_slot} = drop;
+  }}
+}}
+"
+            );
+            self.main.consume_definition(definition);
+
+            resources.push((type_id, dtor_export));
+        }
+
         self.local_exports.push(ExportedInstance {
             field_name,
             class_name,
             interface: iface,
             functions: Default::default(),
+            resources,
         });
         Ok(())
     }
@@ -889,6 +978,86 @@ impl<'a> WorldGenerator for DartWorldGenerator<'a> {
                     )
                 });
 
+                // Handles of resources this component defines are translated
+                // between the canonical handle and the program's rep at the
+                // boundary. Only top-level `own<T>` results and top-level
+                // `borrow<T>` parameters are supported; anything nested or
+                // async would need per-value translation the componentizer
+                // does not emit (yet).
+                let mut owned_result = None;
+                for param in &function.params {
+                    match top_level_owner_handle(resolve, &param.ty, &imported_resource_ids) {
+                        // A top-level `borrow<T>` parameter: a boundary whose
+                        // flat position is recorded while the body lifts it.
+                        Some((false, _)) => {}
+                        Some((true, resource)) => anyhow::bail!(
+                            "own<{}> parameters of a resource this component defines \
+                             are not supported yet: receiving ownership back would need \
+                             an imported drop intrinsic",
+                            resource_name(resolve, resource)
+                        ),
+                        None => {
+                            if contains_owner_handle(
+                                resolve,
+                                &param.ty,
+                                &imported_resource_ids,
+                                &mut HashSet::new(),
+                            ) {
+                                anyhow::bail!(
+                                    "handles of resources this component defines are \
+                                     only supported as top-level `borrow<T>` parameters \
+                                     and `own<T>` results of exported functions; `{name}` \
+                                     has one nested in parameter `{}`",
+                                    param.name
+                                );
+                            }
+                        }
+                    }
+                }
+                if let Some(result) = &function.result {
+                    match top_level_owner_handle(resolve, result, &imported_resource_ids) {
+                        Some((true, resource)) => owned_result = Some(resource),
+                        Some((false, resource)) => anyhow::bail!(
+                            "a `borrow<{}>` result is not supported on exported functions",
+                            resource_name(resolve, resource)
+                        ),
+                        None => {
+                            if contains_owner_handle(
+                                resolve,
+                                result,
+                                &imported_resource_ids,
+                                &mut HashSet::new(),
+                            ) {
+                                anyhow::bail!(
+                                    "handles of resources this component defines are \
+                                     only supported as top-level `borrow<T>` parameters \
+                                     and `own<T>` results of exported functions; `{name}` \
+                                     returns one nested inside its result"
+                                );
+                            }
+                        }
+                    }
+                }
+                if is_async
+                    && (owned_result.is_some()
+                        || function.params.iter().any(|param| {
+                            matches!(
+                                top_level_owner_handle(
+                                    resolve,
+                                    &param.ty,
+                                    &imported_resource_ids
+                                ),
+                                Some((false, _))
+                            )
+                        }))
+                {
+                    anyhow::bail!(
+                        "async exported function `{name}` uses a handle of a resource \
+                         this component defines; async boundary translation is not \
+                         supported yet"
+                    );
+                }
+
                 let mut generator = DartFunctionGenerator::new(
                     &self.size_align,
                     &mut self.main,
@@ -909,7 +1078,11 @@ impl<'a> WorldGenerator for DartWorldGenerator<'a> {
                     &mut generator,
                     is_async,
                 );
+                if let Some(error) = generator.take_pending_error() {
+                    anyhow::bail!("{error}");
+                }
                 let body = generator.take_code(&mut self.io.imports);
+                let owner_borrow_params = generator.take_owner_borrow_params();
                 let body = if needs_borrow_cleanup {
                     format!(
                         "final _borrowCleanups = <void Function()>[];\ntry {{\n{body}\n}} finally {{\n  for (final cleanup in _borrowCleanups.reversed) cleanup();\n}}"
@@ -1014,6 +1187,22 @@ return asyncExitCode.toWasmI32();
                         options,
                         parameters: function.params.clone(),
                         result: function.result.clone(),
+                        handle_boundaries: HandleBoundaries {
+                            borrow_params: owner_borrow_params
+                                .iter()
+                                .map(|(flat, resource)| HandleBoundary {
+                                    flat: *flat,
+                                    resource: resource.index(),
+                                })
+                                .collect(),
+                            owned_results: owned_result
+                                .iter()
+                                .map(|resource| HandleBoundary {
+                                    flat: 0,
+                                    resource: resource.index(),
+                                })
+                                .collect(),
+                        },
                     },
                 });
             }
@@ -1081,6 +1270,86 @@ fn resource_type_id(resolve: &Resolve, mut id: TypeId) -> Option<TypeId> {
             TypeDefKind::Type(Type::Id(next)) => id = *next,
             _ => return None,
         }
+    }
+}
+
+fn resource_name(resolve: &Resolve, resource: TypeId) -> &str {
+    resolve.types[resource].name.as_deref().unwrap_or("<unnamed>")
+}
+
+/// If [ty] is a top-level handle of a resource this component defines,
+/// returns whether it is `own<T>` (true) or `borrow<T>` (false) together
+/// with the resource's type id.
+fn top_level_owner_handle(
+    resolve: &Resolve,
+    ty: &Type,
+    imported_resources: &HashSet<TypeId>,
+) -> Option<(bool, TypeId)> {
+    let Type::Id(id) = ty else {
+        return None;
+    };
+    let TypeDefKind::Handle(handle) = &resolve.types[*id].kind else {
+        return None;
+    };
+    let (is_owned, resource) = match handle {
+        Handle::Own(resource) => (true, resource),
+        Handle::Borrow(resource) => (false, resource),
+    };
+    let resource = resource_type_id(resolve, *resource)?;
+    if imported_resources.contains(&resource) {
+        return None;
+    }
+    Some((is_owned, resource))
+}
+
+/// Whether [ty] contains a handle of a resource this component defines at
+/// any depth.
+fn contains_owner_handle(
+    resolve: &Resolve,
+    ty: &Type,
+    imported_resources: &HashSet<TypeId>,
+    visited: &mut HashSet<TypeId>,
+) -> bool {
+    let Type::Id(id) = ty else {
+        return false;
+    };
+    if !visited.insert(*id) {
+        return false;
+    }
+    let contains = |ty: &Type, visited: &mut HashSet<TypeId>| {
+        contains_owner_handle(resolve, ty, imported_resources, visited)
+    };
+    match &resolve.types[*id].kind {
+        TypeDefKind::Handle(handle) => {
+            let resource = match handle {
+                Handle::Own(resource) | Handle::Borrow(resource) => resource,
+            };
+            resource_type_id(resolve, *resource)
+                .is_some_and(|resource| !imported_resources.contains(&resource))
+        }
+        TypeDefKind::Type(inner)
+        | TypeDefKind::Option(inner)
+        | TypeDefKind::List(inner)
+        | TypeDefKind::FixedLengthList(inner, _) => contains(inner, visited),
+        TypeDefKind::Future(inner) | TypeDefKind::Stream(inner) => {
+            inner.as_ref().is_some_and(|inner| contains(inner, visited))
+        }
+        TypeDefKind::Map(key, value) => contains(key, visited) || contains(value, visited),
+        TypeDefKind::Record(record) => record
+            .fields
+            .iter()
+            .any(|field| contains(&field.ty, visited)),
+        TypeDefKind::Tuple(tuple) => tuple.types.iter().any(|ty| contains(ty, visited)),
+        TypeDefKind::Variant(variant) => variant
+            .cases
+            .iter()
+            .filter_map(|case| case.ty.as_ref())
+            .any(|ty| contains(ty, visited)),
+        TypeDefKind::Result(result) => {
+            result.ok.as_ref().is_some_and(|ty| contains(ty, visited))
+                || result.err.as_ref().is_some_and(|ty| contains(ty, visited))
+        }
+        _ => false,
     }
 }
 

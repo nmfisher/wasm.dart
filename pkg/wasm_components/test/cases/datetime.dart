@@ -32,8 +32,7 @@ void _timeZoneName(BaseResultCollector collector) {
   collector.recordBool(e: name == name.trim() && name.isNotEmpty);
   collector.recordBool(e: name == DateTime.now().timeZoneName);
   collector.recordBool(
-    e: name ==
-        DateTime.fromMillisecondsSinceEpoch(1583020800).timeZoneName,
+    e: name == DateTime.fromMillisecondsSinceEpoch(1583020800).timeZoneName,
   );
   // The name is paired with the offset it names: the embedder reports a
   // zero offset for local times, and with that offset local time equals UTC.
@@ -45,6 +44,8 @@ void _timeZoneName(BaseResultCollector collector) {
     local.millisecondsSinceEpoch,
     isUtc: true,
   );
-  collector.recordBool(e: asUtc.millisecondsSinceEpoch == local.millisecondsSinceEpoch);
+  collector.recordBool(
+    e: asUtc.millisecondsSinceEpoch == local.millisecondsSinceEpoch,
+  );
   collector.recordBool(e: asUtc.year == local.year && asUtc.hour == local.hour);
 }

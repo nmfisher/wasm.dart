@@ -22,9 +22,7 @@ void main() {
 /// immediately before, and the reported span covers the body's match only.
 void _lookbehindBasic(BaseResultCollector collector) {
   collector.recordString(e: s(RegExp(r'(?<=a)b').firstMatch('ab')?.group(0)));
-  collector.recordString(
-    e: s(RegExp(r'(?<=a)b').firstMatch('cb')?.group(0)),
-  );
+  collector.recordString(e: s(RegExp(r'(?<=a)b').firstMatch('cb')?.group(0)));
   // `^` and start-of-input do not satisfy a lookbehind...
   collector.recordString(e: s(RegExp(r'(?<=^a)b').firstMatch('ab')?.group(0)));
   // ...and a lookbehind at the very start can never match.
@@ -44,9 +42,7 @@ void _lookbehindBasic(BaseResultCollector collector) {
 /// Negative lookbehind: succeeds where the body does not match, including at
 /// the start of the input, where no body can match.
 void _lookbehindNegative(BaseResultCollector collector) {
-  collector.recordString(
-    e: s(RegExp(r'(?<!a)b').firstMatch('cb')?.group(0)),
-  );
+  collector.recordString(e: s(RegExp(r'(?<!a)b').firstMatch('cb')?.group(0)));
   collector.recordString(e: s(RegExp(r'(?<!a)b').firstMatch('ab')?.group(0)));
   // Start of input: the body cannot match, so the negative lookbehind does.
   collector.recordString(e: s(RegExp(r'(?<!a)b').firstMatch('b')?.group(0)));
@@ -63,7 +59,9 @@ void _lookbehindNegative(BaseResultCollector collector) {
 /// are matched right-to-left, so `(?<=a+)` takes the longest body ending at
 /// the position and `(?<=ab|abc)` reports the first alternative that fits.
 void _lookbehindVariableWidth(BaseResultCollector collector) {
-  collector.recordString(e: s(RegExp(r'(?<=a+)b').firstMatch('aaab')?.group(0)));
+  collector.recordString(
+    e: s(RegExp(r'(?<=a+)b').firstMatch('aaab')?.group(0)),
+  );
   collector.recordString(e: s(RegExp(r'(?<=a*)b').firstMatch('b')?.group(0)));
   collector.recordString(
     e: s(RegExp(r'(?<=ab|abc)b').firstMatch('abcb')?.group(0)),
@@ -102,9 +100,8 @@ void _lookbehindGroups(BaseResultCollector collector) {
 void _lookbehindUnicode(BaseResultCollector collector) {
   // U+1F600 occupies a surrogate pair; the lookbehind must step over both.
   collector.recordBool(
-    e: RegExp(r'(?<=\u{1F600})b', unicode: true).firstMatch(
-          '\u{1F600}b',
-        ) !=
+    e:
+        RegExp(r'(?<=\u{1F600})b', unicode: true).firstMatch('\u{1F600}b') !=
         null,
   );
   collector.recordBool(
@@ -112,9 +109,11 @@ void _lookbehindUnicode(BaseResultCollector collector) {
   );
   // A class of astral characters, matched right-to-left.
   collector.recordBool(
-    e: RegExp(r'(?<=[\u{1F600}\u{1F601}])x', unicode: true).firstMatch(
-          '\u{1F601}x',
-        ) !=
+    e:
+        RegExp(
+          r'(?<=[\u{1F600}\u{1F601}])x',
+          unicode: true,
+        ).firstMatch('\u{1F601}x') !=
         null,
   );
   // Without the `u` flag a lone surrogate escape matches only unpaired units.
@@ -127,11 +126,7 @@ void _lookbehindUnicode(BaseResultCollector collector) {
 /// position they end up at after the reverse walk.
 void _lookbehindAnchors(BaseResultCollector collector) {
   // The `^` sits at input start after stepping back over `a`.
-  collector.recordBool(
-    e: RegExp(r'(?<=a\b)b').firstMatch('ab') != null,
-  );
+  collector.recordBool(e: RegExp(r'(?<=a\b)b').firstMatch('ab') != null);
   // `\B` between the two a's.
-  collector.recordBool(
-    e: RegExp(r'(?<=a\Ba)b').firstMatch('aab') != null,
-  );
+  collector.recordBool(e: RegExp(r'(?<=a\Ba)b').firstMatch('aab') != null);
 }

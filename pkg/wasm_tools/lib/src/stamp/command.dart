@@ -18,7 +18,12 @@ final class StampAbiCommand extends Command<void> {
 
   StampAbiCommand(this.logger) {
     argParser
-      ..addOption('output', abbr: 'o', help: 'Output component path.', mandatory: true)
+      ..addOption(
+        'output',
+        abbr: 'o',
+        help: 'Output component path.',
+        mandatory: true,
+      )
       ..addOption(
         'abi-version',
         help: 'Embedder ABI version to stamp (little-endian u32).',
@@ -71,7 +76,8 @@ final class StampAbiCommand extends Command<void> {
   }
 
   int _existingStampCount(List<int> data, List<int> name) {
-    if (data.length < _header.length || !_regionEquals(data, 0, _header.length, _header)) {
+    if (data.length < _header.length ||
+        !_regionEquals(data, 0, _header.length, _header)) {
       throw ToolFailure('not a version-1 Wasm component');
     }
     var count = 0;
@@ -109,6 +115,7 @@ final class StampAbiCommand extends Command<void> {
     }
     return true;
   }
+
   @override
   Future<void> run() async {
     final results = argResults!;

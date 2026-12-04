@@ -228,11 +228,50 @@ void readAbi(ProgramAbi abi, Map<String, Object?> encoded) {
         in export.functions.entries) {
       final exportedName = definition['exported_name'] as String;
       final def = interface.exportedFunctions[name]!;
+
+      HandleBoundary readBoundary(_JsonObject boundary) {
+        final flat = boundary['flat'] as int;
+        final resource = types[boundary['resource'] as int];
+        if (resource is! ResourceAbiType) {
+          throw ArgumentError.value(
+            boundary['resource'],
+            'resource',
+            'Expected a resource type id',
+          );
+        }
+        return (flat, resource);
+      }
+
+      final rawBoundaries = definition['handle_boundaries'];
+      final borrowParams = rawBoundaries is _JsonObject
+          ? [
+              for (final boundary
+                  in ((rawBoundaries['borrow_params'] as List?) ?? const []))
+                readBoundary(boundary as _JsonObject),
+            ]
+          : const <HandleBoundary>[];
+      final ownedResults = rawBoundaries is _JsonObject
+          ? [
+              for (final boundary
+                  in ((rawBoundaries['owned_results'] as List?) ?? const []))
+                readBoundary(boundary as _JsonObject),
+            ]
+          : const <HandleBoundary>[];
+
       functions[name] = ExportedFunction(
         name: exportedName,
         options: .fromJson(definition['options'] as _JsonObject),
         function: def,
+        borrowParams: borrowParams,
+        ownedResults: ownedResults,
       );
+    }
+
+    // Resources this component defines through this interface: the drop
+    // export the linker attaches to the resource type when it defines it.
+    for (final MapEntry(key: id, value: resource) in export.resources.entries) {
+      abi.resourceDtorExports[types[int.parse(id)]] =
+          resource['dtor'] as String;
     }
 
     abi.exports.add(
@@ -419,6 +458,9 @@ extension type _ExportedInterface(_JsonObject json) implements _JsonObject {
   int get implementedInterface => json['implements'] as int;
   Map<String, _JsonObject> get functions =>
       (json['functions'] as _JsonObject).cast();
+  Map<String, _JsonObject> get resources =>
+      ((json['resources'] as Map<String, Object?>?) ?? const {})
+          .cast<String, _JsonObject>();
 }
 
 final class Package {
