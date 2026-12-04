@@ -43,6 +43,15 @@ Future<void> validateComponent(Stream<Uint8List> component) async {
   }
 }
 
+/// wasm-tools' printer annotates definitions with their binary ids —
+/// `(func (;16;) …)` — but exactly which constructs carry an annotation
+/// varies between wasm-tools versions (CI's printer annotates resource
+/// declarations where older ones did not). Strip the annotations so
+/// assertions can match on the structural text alone.
+String stripWatIdAnnotations(String wat) => wat
+    .replaceAll(RegExp(r'\(;[0-9]+;\) '), '')
+    .replaceAll(RegExp(r'\(;[0-9]+;\)'), '');
+
 Future<(int, String, String)> _runWasmTool(
   List<String> args,
   Stream<Uint8List> stdin,

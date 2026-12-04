@@ -56,7 +56,7 @@ void main() {
     // resource is referenced from two interfaces through `use`, which the
     // wasm-tools WIT printer cannot name — `componentToWat` validates the
     // same binary and shows the structure instead.)
-    final wat = await componentToWat(component);
+    final wat = stripWatIdAnnotations(await componentToWat(component));
     expect(wat, contains('(resource (rep i32) (dtor'));
     expect(wat, contains('canon resource.new'));
     expect(wat, contains('describe'));

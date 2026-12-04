@@ -59,7 +59,7 @@ void main() {
     expect(wit, contains('create: func(value: u32) -> token'));
     expect(wit, contains('read: func(value: borrow<token>) -> u32'));
 
-    final wat = await componentToWat(component);
+    final wat = stripWatIdAnnotations(await componentToWat(component));
     // The resource type is defined with the drop export as its destructor,
     // and the owned-handle results are translated with the canonical
     // resource.new intrinsic. Both require the transformer to keep the
