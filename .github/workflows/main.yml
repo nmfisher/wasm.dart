@@ -120,6 +120,9 @@ jobs:
     - name: Test wasm_components
       working-directory: pkg/wasm_components
       run: dart test
+    - name: Run wasm case suite
+      working-directory: pkg/wasm_components
+      run: DART_SDK="$(dirname "$(dirname "$(command -v dart)")")" node tool/run_cases.mjs
     - name: Test wasm_tools
       working-directory: pkg/wasm_tools
       run: dart test

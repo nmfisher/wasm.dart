@@ -228,8 +228,12 @@ function readUtf16(memory, ptr, packedLength) {
   return result;
 }
 
-function makeCollector() {
+function makeCollector(libc) {
   const lines = [];
+
+  function recordString(e) {
+    lines.push(JSON.stringify({ type: 'string', value: e }));
+  }
 
   function recordDouble(e) {
     // Matches how the Dart VM serializes doubles in JSON: whole numbers keep
@@ -246,7 +250,27 @@ function makeCollector() {
     lines.push(`{"type":"bool","value":${e !== 0}}`);
   }
 
-  return { lines, recordDouble, recordInt, recordBool };
+  // `record-optional-string` and `record-string-list` keep the collector's
+  // one-record-per-value protocol: both lower to a single string record
+  // (`<none>` for an absent optional, `|`-joined elements for a list),
+  // matching the VM oracle the goldens were generated with.
+  function recordOptionalString(e) {
+    recordString(e);
+  }
+
+  function recordStringList(e) {
+    recordString(e.join('|'));
+  }
+
+  return {
+    lines,
+    recordString,
+    recordDouble,
+    recordInt,
+    recordBool,
+    recordOptionalString,
+    recordStringList,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1074,17 +1098,38 @@ function makeComponentRuntime(libc, collector) {
       return 1;
     },
 
+    // The collector imports, in the generated world's declaration order:
+    // record-string, record-optional-string, record-string-list,
+    // record-double, record-int, record-bool. A module only imports the
+    // functions its cases call, so entries no case uses are never linked.
     _import0: (ptr, packedLength) => {
-      collector.lines.push(
-        JSON.stringify({
-          type: 'string',
-          value: readUtf16(libc.memory, ptr, packedLength),
-        }),
+      collector.recordString(readUtf16(libc.memory, ptr, packedLength));
+    },
+    _import1: (tag, ptr, packedLength) => {
+      collector.recordOptionalString(
+        tag === 0 ? '<none>' : readUtf16(libc.memory, ptr, packedLength),
       );
     },
-    _import1: collector.recordDouble,
-    _import2: collector.recordInt,
-    _import3: collector.recordBool,
+    _import2: (ptr, length) => {
+      // Each element is a (pointer, packed length) pair of i32s; the guest
+      // allocated the UTF-16 contents itself and frees them after the call.
+      const view = new DataView(libc.memory.buffer);
+      const elements = [];
+      for (let i = 0; i < length; i++) {
+        const element = (ptr >>> 0) + 8 * i;
+        elements.push(
+          readUtf16(
+            libc.memory,
+            view.getUint32(element, true),
+            view.getUint32(element + 4, true),
+          ),
+        );
+      }
+      collector.recordStringList(elements);
+    },
+    _import3: collector.recordDouble,
+    _import4: collector.recordInt,
+    _import5: collector.recordBool,
   };
 
   return { imports, beginTask, driveTask, handles };
@@ -1116,7 +1161,7 @@ function runCase(dartFile, wasmFile) {
   }
 
   const libc = makeLibc();
-  const collector = makeCollector();
+  const collector = makeCollector(libc);
   // The virtual-clock waitables live in the component runtime's handle
   // table; the runtime is created here so the raw `dart.wasi_*` fallbacks
   // below can register timer subtasks in it.

@@ -13,6 +13,7 @@ workspace:
   - pkg/wasi
   - pkg/wasm_components
   - pkg/wasm_tools
+  - pkg/test_runner
 
 dev_dependencies:
   lints: ^6.1.0
