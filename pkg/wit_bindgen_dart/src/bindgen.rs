@@ -750,9 +750,10 @@ void Function(int rep)? {drop_slot};
 /// with the rep when it drops an owned handle - which is what releases the
 /// referent from the rep table.
 @pragma('wasm:export', r'{dtor_export}')
-void _resourceDtor{id_str}({wasm_import}.WasmI32 rep) => {drop_slot}?.call(
-  rep.toIntUnsigned(),
-);
+{wasm_import}.WasmVoid _resourceDtor{id_str}({wasm_import}.WasmI32 rep) {{
+  {drop_slot}?.call(rep.toIntUnsigned());
+  return {wasm_import}.WasmVoid();
+}}
 
 /// Guest-side glue for the `{resource_name}` resource this component
 /// defines.
@@ -764,6 +765,12 @@ void _resourceDtor{id_str}({wasm_import}.WasmI32 rep) => {drop_slot}?.call(
 /// `DefinedResource` documentation for the semantics.
 base class {glue_name}<S> extends {rt_import}.DefinedResource<{marker}, S> {{
   {glue_name}() {{
+    if ({drop_slot} != null) {{
+      throw StateError(
+        '{glue_name} was instantiated twice: instantiate it once and keep '
+        'the instance for the component lifetime.',
+      );
+    }}
     {drop_slot} = drop;
   }}
 }}

@@ -18,8 +18,10 @@ void Function(int rep)? _registryTokenDrop;
 /// with the rep when it drops an owned handle - which is what releases the
 /// referent from the rep table.
 @pragma('wasm:export', r'component_resource0_dtor')
-void _resourceDtor0(i2.WasmI32 rep) =>
-    _registryTokenDrop?.call(rep.toIntUnsigned());
+i2.WasmVoid _resourceDtor0(i2.WasmI32 rep) {
+  _registryTokenDrop?.call(rep.toIntUnsigned());
+  return i2.WasmVoid();
+}
 
 /// Guest-side glue for the `token` resource this component
 /// defines.
@@ -32,6 +34,12 @@ void _resourceDtor0(i2.WasmI32 rep) =>
 base class RegistryTokenResource<S>
     extends i0.DefinedResource<i1.RegistryToken, S> {
   RegistryTokenResource() {
+    if (_registryTokenDrop != null) {
+      throw StateError(
+        'RegistryTokenResource was instantiated twice: instantiate it once and keep '
+        'the instance for the component lifetime.',
+      );
+    }
     _registryTokenDrop = drop;
   }
 }

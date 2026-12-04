@@ -396,6 +396,17 @@ world root {
         );
         assert!(source.contains("_registryTokenDrop = drop;"), "{source}");
 
+        // The drop export returns `WasmVoid`: `void` is not a wasm export
+        // type, so dart2wasm would not give the dtor the `(i32) -> ()`
+        // signature the resource type's destructor needs.
+        assert!(
+            source.contains(".WasmVoid _resourceDtor"),
+            "{source}"
+        );
+        // Instantiating the glue twice must fail loudly instead of silently
+        // overwriting the drop hook.
+        assert!(source.contains("throw StateError("), "{source}");
+
         // The ABI side: the resource's drop export, and the flat positions
         // the componentizer has to translate between handles and reps.
         let export = abi
