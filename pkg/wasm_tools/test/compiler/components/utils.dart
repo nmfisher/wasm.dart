@@ -52,6 +52,15 @@ String stripWatIdAnnotations(String wat) => wat
     .replaceAll(RegExp(r'\(;[0-9]+;\) '), '')
     .replaceAll(RegExp(r'\(;[0-9]+;\)'), '');
 
+/// A resource declaration carrying its destructor, tolerating the dtor
+/// reference syntax drift between wasm-tools versions: older printers emit
+/// `(resource (rep i32) (dtor 0))`, newer ones qualify the reference as
+/// `(dtor (func 0))`. The index is binary-derived (the drop export's core
+/// function in its instance), so it is matched loosely.
+final RegExp resourceWithDtorPattern = RegExp(
+  r'\(resource \(rep i32\) \(dtor (?:\d+|\(func \d+\))\)\)',
+);
+
 Future<(int, String, String)> _runWasmTool(
   List<String> args,
   Stream<Uint8List> stdin,

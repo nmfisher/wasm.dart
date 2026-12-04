@@ -64,7 +64,7 @@ void main() {
     // and the owned-handle results are translated with the canonical
     // resource.new intrinsic. Both require the transformer to keep the
     // `component_resource0_dtor` export alive.
-    expect(wat, contains('(resource (rep i32) (dtor 0))'));
+    expect(wat, matches(resourceWithDtorPattern));
     expect(wat, contains('canon resource.new'));
   });
 }
