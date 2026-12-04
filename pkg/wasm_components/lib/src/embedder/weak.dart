@@ -85,8 +85,8 @@ WasmExternRef weakRefCreate(WasmAnyRef originalValue) {
 /// (`dart.weakRefGet`) Returns the held value — always non-null for a ref
 /// this module handed out.
 @pragma('wasm:export')
-WasmAnyRef? weakRefGet(WasmExternRef weakReference) {
-  final ref = weakReference.internalize().toObject() as _EmbedderWeakRef;
+WasmAnyRef? weakRefGet(WasmExternRef? weakReference) {
+  final ref = weakReference!.internalize().toObject() as _EmbedderWeakRef;
   return ref.target;
 }
 
