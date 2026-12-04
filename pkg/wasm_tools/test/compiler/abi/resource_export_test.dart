@@ -1,3 +1,4 @@
+import 'package:logging/logging.dart';
 import 'package:test/test.dart';
 
 import 'package:wasm_tools/src/compiler/abi/abi.dart';
@@ -5,6 +6,7 @@ import 'package:wasm_tools/src/compiler/abi/linker.dart';
 import 'package:wasm_tools/src/compiler/abi/reader.dart';
 import 'package:wasm_tools/src/compiler/components/component.dart';
 import 'package:wasm_tools/src/compiler/components/definition.dart';
+import 'package:wasm_tools/src/compiler/transform.dart';
 import 'package:wasm_tools/src/third_party/wasm_builder/wasm_builder.dart' as w;
 
 import '../components/utils.dart';
@@ -12,15 +14,27 @@ import '../components/utils.dart';
 /// A component that defines a resource: the host-visible side is `own<T>` /
 /// `borrow<T>` handles, the program passes reps, and the componentizer
 /// translates between the two at the boundary.
+///
+/// The program module goes through [ModuleTransformer] first, exactly like a
+/// dart2wasm module would: the transformer strips exports the ABI does not
+/// declare, which is where a resource drop export would be lost if the
+/// transformer did not know to keep it.
 void main() {
   test('exports a component-defined resource across the boundary', () async {
     final abi = ProgramAbi();
     readAbi(abi, _resourceAbi);
 
+    final transformer = ModuleTransformer(
+      _programModule().build(),
+      Logger.detached('test'),
+      implicitWasiDependencies: false,
+    );
+    transformer.transform(abi);
+
     final component = ComponentBuilder();
-    final programDef = component.defineModule(_programModule().build());
+    final programDef = component.defineModule(transformer.module);
     final programExportTypes = <String, w.FunctionType>{
-      for (final export in _programModule().build().exports.exported)
+      for (final export in transformer.module.exports.exported)
         if (export is w.FunctionExport) export.name: export.function.type,
     };
 
@@ -48,7 +62,8 @@ void main() {
     final wat = await componentToWat(component);
     // The resource type is defined with the drop export as its destructor,
     // and the owned-handle results are translated with the canonical
-    // resource.new intrinsic.
+    // resource.new intrinsic. Both require the transformer to keep the
+    // `component_resource0_dtor` export alive.
     expect(wat, contains('(resource (rep i32) (dtor 0))'));
     expect(wat, contains('canon resource.new'));
   });
@@ -68,6 +83,23 @@ w.ModuleBuilder _programModule() {
   final i32ToVoid = module.types.defineFunction(const [
     w.NumType.i32,
   ], const []);
+
+  // A `main`-shaped entry point: the transformer wraps `$invokeMain` in a
+  // start function that builds the (empty) argument array, so the module
+  // must export it like dart2wasm does. The start function also needs an
+  // existing `() -> ()` type to reuse.
+  final noArgsToVoid = module.types.defineFunction(const [], const []);
+  final argsArray = module.types.defineArray(
+    'args',
+    elementType: w.FieldType(w.NumType.i32, mutable: false),
+  );
+  final invokeMainType = module.types.defineFunction([
+    w.RefType.def(argsArray, nullable: false),
+  ], const []);
+  final invokeMain = module.functions.define(invokeMainType, 'invokeMain');
+  invokeMain.body.end();
+  invokeMain.build();
+  module.exports.export('\$invokeMain', invokeMain.function);
 
   final create = module.functions.define(i32ToI32, 'component_0');
   create.body
@@ -96,6 +128,11 @@ w.ModuleBuilder _programModule() {
   dtor.body.end();
   dtor.build();
   module.exports.export('component_resource0_dtor', dtor.function);
+
+  // Keeps the `() -> ()` type alive for the transformer's start function.
+  final keepAlive = module.functions.define(noArgsToVoid, 'keepAlive');
+  keepAlive.body.end();
+  keepAlive.build();
 
   return module;
 }

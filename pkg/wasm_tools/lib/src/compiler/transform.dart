@@ -82,6 +82,12 @@ final class ModuleTransformer {
       if (exported.options.postReturn case final pr?) expectedExports.add(pr);
     }
 
+    // The drop exports of resources this component defines are not ABI
+    // functions, but they must survive: the linker attaches each of them to
+    // its resource type as the destructor, and the host runtime calls it
+    // with the rep when it drops an owned handle.
+    expectedExports.addAll(abi.resourceDtorExports.values);
+
     _removeExports(expectedExports);
     _runMainOnInstantiation();
   }
