@@ -325,8 +325,11 @@ final class ModuleTransformer {
     final instructionsToInvokeMain = [
       if (module.start case final oldStart?) w.Call(oldStart),
 
-      w.I32Const(0),
-      w.ArrayNewDefault(argsArrayType),
+      // An empty argv array. `array.new_default` requires a defaultable
+      // element type, and the SDK's argv element type is not one (a
+      // non-nullable externref on newer SDKs); `array.new_fixed` with zero
+      // elements needs no values at all.
+      w.ArrayNewFixed(argsArrayType, 0),
       w.Call(mainFunction),
     ];
     final emptyFunctionType = module.types.defined
