@@ -46,15 +46,12 @@ Future<void> _timers(BaseResultCollector collector) async {
   // A timer created in a nested custom zone under the root zone keeps the
   // root-zone (embedder) path: zone delegation walks up to the root.
   final custom = Completer<void>();
-  runZoned(
-    () {
-      Timer(const Duration(milliseconds: 15), () {
-        order.add('custom');
-        custom.complete();
-      });
-    },
-    zoneSpecification: ZoneSpecification(),
-  );
+  runZoned(() {
+    Timer(const Duration(milliseconds: 15), () {
+      order.add('custom');
+      custom.complete();
+    });
+  }, zoneSpecification: ZoneSpecification());
 
   await Future.wait([one.future, periodic.future, custom.future]);
   sw.stop();

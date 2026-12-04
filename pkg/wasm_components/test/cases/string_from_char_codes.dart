@@ -1,8 +1,16 @@
 import 'dart:convert';
+
 import 'package:test_runner/test_runner.dart';
 
 void main() {
-  defineTests(const [_ascii, _latin1, _bmp, _surrogatePairs, _empty, _subRanges]);
+  defineTests(const [
+    _ascii,
+    _latin1,
+    _bmp,
+    _surrogatePairs,
+    _empty,
+    _subRanges,
+  ]);
 }
 
 void _ascii(BaseResultCollector collector) {
@@ -21,9 +29,7 @@ void _bmp(BaseResultCollector collector) {
 
 void _surrogatePairs(BaseResultCollector collector) {
   // The emoji 😀 is stored as a surrogate pair.
-  collector.recordString(
-    e: String.fromCharCodes([0xd83d, 0xde00]),
-  );
+  collector.recordString(e: String.fromCharCodes([0xd83d, 0xde00]));
   // Astral characters in the middle of a string.
   collector.recordString(e: 'a${String.fromCharCodes([0xd83d, 0xde00])}b');
 }

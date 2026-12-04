@@ -16,9 +16,7 @@ void _repro(BaseResultCollector collector) {
 
   // P1: capture spans must not be truncated at offset 4096, and an empty
   // capture at offset 0 must not read as "did not participate".
-  collector.recordString(
-    e: RegExp('(a*)').firstMatch('')![1] ?? '<null>',
-  );
+  collector.recordString(e: RegExp('(a*)').firstMatch('')![1] ?? '<null>');
   final big = RegExp('(a)').firstMatch('b' * 4095 + 'a')!;
   collector.recordInt(e: big.end);
   collector.recordString(e: big[1] ?? '<null>');
@@ -32,6 +30,7 @@ void _repro(BaseResultCollector collector) {
           : [for (var i = 1; i <= m.groupCount; i++) m[i] ?? '-'].join(','),
     );
   }
+
   groups(r'(a|(b))+', 'aba');
   groups(r'((a)|b)*', 'ab');
   groups(r'(?:(?=(a))b|a)', 'a');
@@ -43,10 +42,6 @@ void _repro(BaseResultCollector collector) {
   groups(r'(?=(aa|a))a\1', 'aaa');
 
   // Prefix matching: the supplied start must not become a `^` anchor.
-  collector.recordString(
-    e: RegExp('^b').matchAsPrefix('ab', 1)?[0] ?? 'null',
-  );
-  collector.recordString(
-    e: RegExp('b').matchAsPrefix('ab', 1)?[0] ?? 'null',
-  );
+  collector.recordString(e: RegExp('^b').matchAsPrefix('ab', 1)?[0] ?? 'null');
+  collector.recordString(e: RegExp('b').matchAsPrefix('ab', 1)?[0] ?? 'null');
 }

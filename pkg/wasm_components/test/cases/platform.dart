@@ -19,12 +19,8 @@ void _isWindowsBaked(BaseResultCollector collector) {
   collector.recordBool(e: bakedIsWindows == bakedIsWindows);
   final windowsPath = Uri.file(r'C:\x\y');
   collector.recordBool(e: windowsPath.path.contains('%3A') != bakedIsWindows);
-  collector.recordBool(
-    e: windowsPath.path.contains('%5C') != bakedIsWindows,
-  );
-  collector.recordBool(
-    e: windowsPath.path.contains(r'\') == bakedIsWindows,
-  );
+  collector.recordBool(e: windowsPath.path.contains('%5C') != bakedIsWindows);
+  collector.recordBool(e: windowsPath.path.contains(r'\') == bakedIsWindows);
   collector.recordBool(e: windowsPath.isAbsolute == bakedIsWindows);
   // A POSIX-hosted build always takes the non-Windows branch: backslash
   // paths stay relative and get their separators escaped.
