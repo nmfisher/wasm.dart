@@ -8,6 +8,7 @@ library;
 import 'dart:_wasm';
 
 import 'libc.dart' as libc;
+import 'ref_identity.dart';
 import 'string.dart';
 import 'utils.dart';
 
@@ -74,11 +75,6 @@ final class _EmbedderFinalizer {
   const _EmbedderFinalizer();
 }
 
-/// Compares two anyrefs by identity: `WasmAnyRef` has no `==`, so box the
-/// references and use Dart object identity.
-bool _sameRef(WasmAnyRef? a, WasmAnyRef? b) =>
-    identical(a?.toObject(), b?.toObject());
-
 /// (`dart.weakRefCreate`) Holds [originalValue] strongly.
 @pragma('wasm:export')
 WasmExternRef weakRefCreate(WasmAnyRef originalValue) {
@@ -110,7 +106,7 @@ WasmAnyRef? expandoGet(
 ) {
   final embedderExpando = expando!.internalize().toObject() as _EmbedderExpando;
   for (final entry in embedderExpando.entries) {
-    if (_sameRef(entry.target, target)) return entry.value;
+    if (sameAnyRef(entry.target, target)) return entry.value;
   }
   return null;
 }
@@ -125,7 +121,7 @@ WasmVoid expandoSet(
 ) {
   final embedderExpando = expando!.internalize().toObject() as _EmbedderExpando;
   for (var i = 0; i < embedderExpando.entries.length; i++) {
-    if (_sameRef(embedderExpando.entries[i].target, target)) {
+    if (sameAnyRef(embedderExpando.entries[i].target, target)) {
       embedderExpando.entries[i] = _ExpandoEntry(target, value);
       return WasmVoid();
     }
