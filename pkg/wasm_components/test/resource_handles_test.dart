@@ -18,6 +18,9 @@ void main() {
     final resource = DefinedResource<Token, _Referent>();
     final handle = resource.handOut(const _Referent(42));
 
+    // Rep 0 is never handed out: it stays free as a "nothing yet"
+    // sentinel for hosts tracking the last dropped rep.
+    expect(handle.handle, greaterThan(0));
     expect(handle, isA<Owned<Token>>());
     expect(resource.stateOf(handle.borrow()).value, 42);
   });
@@ -31,6 +34,13 @@ void main() {
       same(resource.stateOf(handle.borrow())),
     );
     expect(handle.borrow().handle, handle.handle);
+
+    // Handles are wrappers without `==`: two objects with the same integer
+    // are Dart-distinct, and comparisons go through the integers.
+    final first = Borrowed<Token>(handle.handle);
+    final second = Borrowed<Token>(handle.handle);
+    expect(first == second, isFalse);
+    expect(first.handle, second.handle);
   });
 
   test('distinct handouts are distinct handles with distinct referents', () {

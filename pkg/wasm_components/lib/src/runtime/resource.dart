@@ -4,17 +4,26 @@
 ///
 /// # Handle identity
 ///
-/// A handle is a plain Dart wrapper over one i32, and handle identity is the
-/// pair (resource type, integer): two handles of the same resource type
-/// denote the same referent exactly when their integers are equal. Hosts can
-/// therefore compare `own<T>` handles directly, without a guest round-trip;
-/// a guest-side confirm path exists for tests through
-/// [DefinedResource.stateOf].
+/// A handle is a plain Dart wrapper over one i32, and the handle classes
+/// deliberately do not override `==` or `hashCode`: two handle objects are
+/// distinct Dart objects even when their integers match, so comparing
+/// handles with `==` compares wrappers, not handles. Compare the
+/// [ResourceHandle.handle] integers instead.
+///
+/// The integer of an `own<T>` handle identifies a single live handle
+/// allocation, not a referent: the Canonical ABI gives `own<T>` unique
+/// ownership, so handing the same referent out twice allocates two handles
+/// with distinct integers and two rep-table entries, and once the host has
+/// dropped a handle its index can be recycled for a later allocation. Two
+/// live handles of the same resource type denote the same referent exactly
+/// when their integers are equal; a guest-side confirm path exists for
+/// tests through [DefinedResource.stateOf].
 ///
 /// For a resource the component defines, the integer a guest-side handle
 /// carries is the *rep* index into that resource's rep table (the
 /// componentizer translates between the host-visible handle and the rep at
-/// the boundary), so on the guest leg "same rep" is "same referent" as well.
+/// the boundary), so on the guest leg "same rep" is "same live handle
+/// allocation" as well.
 ///
 /// These types are deliberately leg-invariant: no conditional imports, no
 /// `dart:_wasm` in any public signature. They exist and behave the same on
@@ -75,16 +84,23 @@ final class Borrowed<T> extends ResourceHandle<T> {
 /// guest code running.
 base class DefinedResource<T, S> {
   final Map<int, S> _reps = {};
-  int _nextRep = 0;
+
+  /// Rep 0 is never handed out, so it stays free as a "nothing yet"
+  /// sentinel (the integration demo's `lastDroppedRep` starts there).
+  int _nextRep = 1;
   int _dropped = 0;
 
   /// Hands [state] out to the host as an owned handle.
   ///
   /// Ownership leaves the guest: the returned [Owned] handle is
-  /// transferred (its local `drop` is a no-op). The host holds it,
-  /// identity-compares it against other handles, passes it back as a
-  /// `borrow<T>`, and eventually drops it — at which point [drop] removes
-  /// [state] from the rep table.
+  /// transferred (its local `drop` is a no-op). The host holds it, can
+  /// compare its integer against other live handles of this resource type,
+  /// passes it back as a `borrow<T>`, and eventually drops it — at which
+  /// point [drop] removes [state] from the rep table.
+  ///
+  /// Each call allocates a fresh rep: `own<T>` is unique ownership, so
+  /// handing the same [state] out twice yields two independent handles
+  /// (and two independent drops), not two handles onto one referent.
   Owned<T> handOut(S state) {
     final rep = _nextRep++;
     _reps[rep] = state;
