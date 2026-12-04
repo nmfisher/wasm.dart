@@ -85,8 +85,8 @@ WasmExternRef weakRefCreate(WasmAnyRef originalValue) {
 /// (`dart.weakRefGet`) Returns the held value — always non-null for a ref
 /// this module handed out.
 @pragma('wasm:export')
-WasmAnyRef? weakRefGet(WasmExternRef? weakReference) {
-  final ref = weakReference!.internalize().toObject() as _EmbedderWeakRef;
+WasmAnyRef? weakRefGet(WasmExternRef weakReference) {
+  final ref = weakReference.internalize().toObject() as _EmbedderWeakRef;
   return ref.target;
 }
 
@@ -167,7 +167,7 @@ WasmVoid finalizerDetach(WasmExternRef? finalizer, WasmAnyRef detachToken) {
 /// (there is no process working directory to read at runtime: the component
 /// runs on a host that never gave it a filesystem identity).
 @pragma('wasm:export')
-WasmExternRef? baseUri() {
+WasmExternRef baseUri() {
   return WasmStringImplementation.fromDartString(_baseUri).externalize();
 }
 

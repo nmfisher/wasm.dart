@@ -105,14 +105,8 @@ WasmVoid queueMicrotask(
 }
 
 @pragma('wasm:export')
-WasmVoid clearSchedule(WasmExternRef? schedule) {
-  // A timer only hands out a handle after firing has been arranged; a null
-  // handle means the timer already fired (see the SDK's Timer patch, which
-  // never calls this for a null handle). Null tests on externrefs must use
-  // `isNull`: `== null` would lower to a cast to anyref, which externref is
-  // not.
-  if (schedule.isNull) return WasmVoid();
-  final handle = schedule!.internalize().toObject() as EmbedderTimer;
+WasmVoid clearSchedule(WasmExternRef schedule) {
+  final handle = schedule.internalize().toObject() as EmbedderTimer;
   handle.cancel();
   return WasmVoid();
 }
@@ -188,7 +182,7 @@ final class _DoubleTryParseResult {
 }
 
 @pragma('wasm:export')
-WasmExternRef? doubleTryParse(WasmExternRef? string) {
+WasmExternRef? doubleTryParse(WasmExternRef string) {
   final result = tryParseDouble(WasmStringImplementation.fromExtern(string));
   if (result is DoubleParseSuccess) {
     return WasmAnyRef.fromObject(_DoubleTryParseResult(result.value))
@@ -198,13 +192,13 @@ WasmExternRef? doubleTryParse(WasmExternRef? string) {
 }
 
 @pragma('wasm:export')
-WasmF64 tryParseResultGetDouble(WasmExternRef? parseResult) {
-  final result = parseResult!.internalize().toObject() as _DoubleTryParseResult;
+WasmF64 tryParseResultGetDouble(WasmExternRef parseResult) {
+  final result = parseResult.internalize().toObject() as _DoubleTryParseResult;
   return WasmF64.fromDouble(result.value);
 }
 
 @pragma('wasm:export')
-WasmF64 doubleParseInfallible(WasmExternRef? string) {
+WasmF64 doubleParseInfallible(WasmExternRef string) {
   final result = tryParseDouble(WasmStringImplementation.fromExtern(string));
   if (result is DoubleParseSuccess) {
     return WasmF64.fromDouble(result.value);
@@ -215,12 +209,12 @@ WasmF64 doubleParseInfallible(WasmExternRef? string) {
 }
 
 @pragma('wasm:export')
-WasmI32 stringLength(WasmExternRef? string) {
+WasmI32 stringLength(WasmExternRef string) {
   return WasmStringImplementation.fromExtern(string).length.toWasmI32();
 }
 
 @pragma('wasm:export')
-WasmI32 stringEquals(WasmExternRef? a, WasmExternRef? b) {
+WasmI32 stringEquals(WasmExternRef a, WasmExternRef b) {
   return WasmI32.fromBool(
     WasmStringImplementation.fromExtern(a)
         .stringEquals(WasmStringImplementation.fromExtern(b)),
@@ -228,20 +222,20 @@ WasmI32 stringEquals(WasmExternRef? a, WasmExternRef? b) {
 }
 
 @pragma('wasm:export')
-WasmI32 stringCompare(WasmExternRef? a, WasmExternRef? b) {
+WasmI32 stringCompare(WasmExternRef a, WasmExternRef b) {
   return WasmStringImplementation.fromExtern(a)
       .compareTo(WasmStringImplementation.fromExtern(b));
 }
 
 @pragma('wasm:export')
-WasmI32 stringCodeUnitAt(WasmExternRef? string, WasmI32 index) {
+WasmI32 stringCodeUnitAt(WasmExternRef string, WasmI32 index) {
   final wasmString = WasmStringImplementation.fromExtern(string);
   return WasmI32.fromInt(wasmString.codeUnitAtUnchecked(index.toIntUnsigned()));
 }
 
 @pragma('wasm:export')
-WasmExternRef? stringSubstring(
-  WasmExternRef? string,
+WasmExternRef stringSubstring(
+  WasmExternRef string,
   WasmI32 start,
   WasmI32 end,
 ) {
@@ -251,7 +245,7 @@ WasmExternRef? stringSubstring(
 }
 
 @pragma('wasm:export')
-WasmI32 stringIndexOfString(WasmExternRef? a, WasmExternRef? b, WasmI32 start) {
+WasmI32 stringIndexOfString(WasmExternRef a, WasmExternRef b, WasmI32 start) {
   return WasmI32.fromInt(
     WasmStringImplementation.fromExtern(a).indexOfString(
       WasmStringImplementation.fromExtern(b),
@@ -262,8 +256,8 @@ WasmI32 stringIndexOfString(WasmExternRef? a, WasmExternRef? b, WasmI32 start) {
 
 @pragma('wasm:export')
 WasmI32 stringLastIndexOfString(
-  WasmExternRef? a,
-  WasmExternRef? b,
+  WasmExternRef a,
+  WasmExternRef b,
   WasmI32 start,
 ) {
   return WasmI32.fromInt(
@@ -275,33 +269,33 @@ WasmI32 stringLastIndexOfString(
 }
 
 @pragma('wasm:export')
-WasmExternRef? stringToLowerCase(WasmExternRef? string) {
+WasmExternRef stringToLowerCase(WasmExternRef string) {
   return WasmStringImplementation.fromExtern(string).toLower().externalize();
 }
 
 @pragma('wasm:export')
-WasmExternRef? stringToUpperCase(WasmExternRef? string) {
+WasmExternRef stringToUpperCase(WasmExternRef string) {
   return WasmStringImplementation.fromExtern(string).toUpper().externalize();
 }
 
 @pragma('wasm:export')
-WasmExternRef? stringConcat(WasmExternRef? a, WasmExternRef? b) {
+WasmExternRef stringConcat(WasmExternRef a, WasmExternRef b) {
   return WasmStringImplementation.fromExtern(a)
       .concat(WasmStringImplementation.fromExtern(b))
       .externalize();
 }
 
 @pragma('wasm:export')
-WasmExternRef? stringRepeat(WasmExternRef? string, WasmI32 amount) {
+WasmExternRef stringRepeat(WasmExternRef string, WasmI32 amount) {
   final wasmString = WasmStringImplementation.fromExtern(string);
   return wasmString.repeat(amount.toIntSigned()).externalize();
 }
 
 @pragma('wasm:export')
-WasmExternRef? stringReplaceAllString(
-  WasmExternRef? string,
-  WasmExternRef? needle,
-  WasmExternRef? replacement,
+WasmExternRef stringReplaceAllString(
+  WasmExternRef string,
+  WasmExternRef needle,
+  WasmExternRef replacement,
 ) {
   return WasmStringImplementation.fromExtern(string)
       .replaceAllString(
@@ -312,11 +306,11 @@ WasmExternRef? stringReplaceAllString(
 }
 
 @pragma('wasm:export')
-WasmExternRef? stringReplaceRange(
-  WasmExternRef? string,
+WasmExternRef stringReplaceRange(
+  WasmExternRef string,
   WasmI32 start,
   WasmI32 end,
-  WasmExternRef? replacement,
+  WasmExternRef replacement,
 ) {
   final wasmString = WasmStringImplementation.fromExtern(string);
   final wasmReplacement = WasmStringImplementation.fromExtern(replacement);
@@ -364,7 +358,7 @@ WasmExternRef? stringReplaceRange(
 
 @pragma('wasm:export')
 WasmVoid stringToCodeUnits(
-  WasmExternRef? string,
+  WasmExternRef string,
   WasmArray<WasmI16> outArray,
   WasmI32 startIndex,
 ) {
@@ -379,36 +373,36 @@ WasmExternRef stringBufferCreate() {
 }
 
 @pragma('wasm:export')
-WasmVoid stringBufferWriteString(WasmExternRef? buffer, WasmExternRef? string) {
-  (buffer!.internalize().toObject() as WasmStringBuffer).writeString(
+WasmVoid stringBufferWriteString(WasmExternRef buffer, WasmExternRef string) {
+  (buffer.internalize().toObject() as WasmStringBuffer).writeString(
     WasmStringImplementation.fromExtern(string),
   );
   return WasmVoid();
 }
 
 @pragma('wasm:export')
-WasmVoid stringBufferWriteCharCode(WasmExternRef? buffer, WasmI32 code) {
-  (buffer!.internalize().toObject() as WasmStringBuffer).writeCharCode(
+WasmVoid stringBufferWriteCharCode(WasmExternRef buffer, WasmI32 code) {
+  (buffer.internalize().toObject() as WasmStringBuffer).writeCharCode(
     code.toIntUnsigned(),
   );
   return WasmVoid();
 }
 
 @pragma('wasm:export')
-WasmVoid stringBufferClear(WasmExternRef? buffer) {
-  (buffer!.internalize().toObject() as WasmStringBuffer).clear();
+WasmVoid stringBufferClear(WasmExternRef buffer) {
+  (buffer.internalize().toObject() as WasmStringBuffer).clear();
   return WasmVoid();
 }
 
 @pragma('wasm:export')
-WasmI32 stringBufferLength(WasmExternRef? buffer) {
-  return (buffer!.internalize().toObject() as WasmStringBuffer).length
+WasmI32 stringBufferLength(WasmExternRef buffer) {
+  return (buffer.internalize().toObject() as WasmStringBuffer).length
       .toWasmI32();
 }
 
 @pragma('wasm:export')
-WasmExternRef stringBufferToString(WasmExternRef? buffer) {
-  return (buffer!.internalize().toObject() as WasmStringBuffer)
+WasmExternRef stringBufferToString(WasmExternRef buffer) {
+  return (buffer.internalize().toObject() as WasmStringBuffer)
       .renderToString()
       .externalize();
 }
@@ -430,7 +424,7 @@ WasmExternRef stackTraceGetCurrent() {
 }
 
 @pragma('wasm:export')
-WasmExternRef stackTraceToString(WasmExternRef? trace) {
+WasmExternRef stackTraceToString(WasmExternRef trace) {
   // Render the string captured by `stackTraceGetCurrent` rather than
   // capturing again: by the time the SDK calls this (from
   // `_EmbedderStackTrace.toString`) the frames that `StackTrace.current`
@@ -440,7 +434,7 @@ WasmExternRef stackTraceToString(WasmExternRef? trace) {
 }
 
 @pragma('wasm:export')
-WasmExternRef jsonEncodeString(WasmExternRef? line) {
+WasmExternRef jsonEncodeString(WasmExternRef line) {
   return jsonEncodeStringImpl(WasmStringImplementation.fromExtern(line))
       .externalize();
 }
@@ -451,7 +445,7 @@ WasmVoid debugger(WasmExternRef? message) {
 }
 
 @pragma('wasm:export', 'print')
-WasmVoid wasiPrint(WasmExternRef? string) {
+WasmVoid wasiPrint(WasmExternRef string) {
   printImpl(.fromExtern(string));
   return WasmVoid();
 }
@@ -518,7 +512,7 @@ WasmI64 monotonicClockTicks() {
 /// successful compile from an error-string result with [regexpIsRegexp].
 @pragma('wasm:export', 'regexpCreateOrFailWithString')
 WasmExternRef regexpCreateOrFailWithString(
-  WasmExternRef? string,
+  WasmExternRef string,
   WasmI32 multiLine,
   WasmI32 caseSensitive,
   WasmI32 unicode,
@@ -535,24 +529,24 @@ WasmExternRef regexpCreateOrFailWithString(
 }
 
 @pragma('wasm:export', 'regexpIsRegexp')
-WasmI32 regexpIsRegexp(WasmExternRef? ref) {
-  return WasmI32.fromBool(ref!.internalize().toObject() is EmbedderRegexp);
+WasmI32 regexpIsRegexp(WasmExternRef ref) {
+  return WasmI32.fromBool(ref.internalize().toObject() is EmbedderRegexp);
 }
 
 @pragma('wasm:export', 'regexpEscape')
-WasmExternRef regexpEscape(WasmExternRef? string) {
+WasmExternRef regexpEscape(WasmExternRef string) {
   return EmbedderRegexp.escape(WasmStringImplementation.fromExtern(string))
       .externalize();
 }
 
 @pragma('wasm:export', 'regexpMatch')
 WasmExternRef? regexpMatch(
-  WasmExternRef? regexp,
-  WasmExternRef? string,
+  WasmExternRef regexp,
+  WasmExternRef string,
   WasmI32 start,
   WasmI32 asPrefix,
 ) {
-  final pattern = regexp!.internalize().toObject() as EmbedderRegexp;
+  final pattern = regexp.internalize().toObject() as EmbedderRegexp;
   final match = pattern.match(
     WasmStringImplementation.fromExtern(string),
     start.toIntUnsigned(),
@@ -563,40 +557,40 @@ WasmExternRef? regexpMatch(
 }
 
 @pragma('wasm:export', 'regexpMatchGetStart')
-WasmI32 regexpMatchGetStart(WasmExternRef? match) {
-  final m = match!.internalize().toObject() as EmbedderRegexpMatch;
+WasmI32 regexpMatchGetStart(WasmExternRef match) {
+  final m = match.internalize().toObject() as EmbedderRegexpMatch;
   return WasmI32.fromInt(m.start);
 }
 
 @pragma('wasm:export', 'regexpMatchGetEnd')
-WasmI32 regexpMatchGetEnd(WasmExternRef? match) {
-  final m = match!.internalize().toObject() as EmbedderRegexpMatch;
+WasmI32 regexpMatchGetEnd(WasmExternRef match) {
+  final m = match.internalize().toObject() as EmbedderRegexpMatch;
   return WasmI32.fromInt(m.end);
 }
 
 @pragma('wasm:export', 'regexpMatchGetGroupCount')
-WasmI32 regexpMatchGetGroupCount(WasmExternRef? match) {
-  final m = match!.internalize().toObject() as EmbedderRegexpMatch;
+WasmI32 regexpMatchGetGroupCount(WasmExternRef match) {
+  final m = match.internalize().toObject() as EmbedderRegexpMatch;
   return WasmI32.fromInt(m.groupCount);
 }
 
 @pragma('wasm:export', 'regexpMatchGetGroup')
-WasmExternRef? regexpMatchGetGroup(WasmExternRef? match, WasmI32 index) {
-  final m = match!.internalize().toObject() as EmbedderRegexpMatch;
+WasmExternRef? regexpMatchGetGroup(WasmExternRef match, WasmI32 index) {
+  final m = match.internalize().toObject() as EmbedderRegexpMatch;
   final group = m.group(index.toIntUnsigned());
   if (group == null) return WasmExternRef.nullRef;
   return group.externalize();
 }
 
 @pragma('wasm:export', 'regexpMatchGetNamedGroups')
-WasmI32 regexpMatchGetNamedGroups(WasmExternRef? match) {
-  final m = match!.internalize().toObject() as EmbedderRegexpMatch;
+WasmI32 regexpMatchGetNamedGroups(WasmExternRef match) {
+  final m = match.internalize().toObject() as EmbedderRegexpMatch;
   return WasmI32.fromInt(m.pattern.groupIndicesByName.length);
 }
 
 @pragma('wasm:export', 'regexpMatchGetGroupName')
-WasmExternRef regexpMatchGetGroupName(WasmExternRef? match, WasmI32 index) {
-  final m = match!.internalize().toObject() as EmbedderRegexpMatch;
+WasmExternRef regexpMatchGetGroupName(WasmExternRef match, WasmI32 index) {
+  final m = match.internalize().toObject() as EmbedderRegexpMatch;
   // SDK contract: [index] is between 0 and namedGroups (exclusive), counting
   // only the *named* groups in capture-order — not the slot in groupNames
   // (index 0 there is the unnamed whole match).
@@ -618,10 +612,10 @@ WasmExternRef regexpMatchGetGroupName(WasmExternRef? match, WasmI32 index) {
 
 @pragma('wasm:export', 'regexpMatchGetGroupByName')
 WasmExternRef? regexpMatchGetGroupByName(
-  WasmExternRef? match,
+  WasmExternRef match,
   WasmI32 nameIndex,
 ) {
-  final m = match!.internalize().toObject() as EmbedderRegexpMatch;
+  final m = match.internalize().toObject() as EmbedderRegexpMatch;
   // Same index space as regexpMatchGetGroupName: the nameIndex-th named group.
   var remaining = nameIndex.toIntUnsigned();
   String? name;
@@ -643,11 +637,11 @@ WasmExternRef? regexpMatchGetGroupByName(
 
 @pragma('wasm:export', 'stringReplaceAllRegExp')
 WasmExternRef stringReplaceAllRegExp(
-  WasmExternRef? string,
-  WasmExternRef? needle,
-  WasmExternRef? replacement,
+  WasmExternRef string,
+  WasmExternRef needle,
+  WasmExternRef replacement,
 ) {
-  final pattern = needle!.internalize().toObject() as EmbedderRegexp;
+  final pattern = needle.internalize().toObject() as EmbedderRegexp;
   return pattern
       .replaceAllRegExp(
         WasmStringImplementation.fromExtern(string),
