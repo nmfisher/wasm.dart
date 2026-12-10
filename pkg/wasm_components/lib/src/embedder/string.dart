@@ -3,12 +3,90 @@ import 'dart:_wasm';
 
 import 'utils.dart';
 
-/// The string implementation used when compiling Dart to WebAssembly
-/// components.
-sealed class WasmStringImplementation {
-  const WasmStringImplementation._();
+/// The value carried across the standalone SDK's string imports.
+sealed class EmbedderString {
+  const EmbedderString();
 
   int get length;
+  bool get _isLatin1;
+  WasmStringImplementation get flat;
+
+  static EmbedderString fromExtern(WasmExternRef? ref) =>
+      ref!.internalize().toObject() as EmbedderString;
+
+  EmbedderString join(EmbedderString other) {
+    if (length == 0) return other;
+    if (other.length == 0) return this;
+    final size = length + other.length;
+    // Short strings fit in one small array and need no tree nodes.
+    if (size <= 64) return flat.concat(other.flat);
+    // dart.stringLength carries the code-unit count as an unsigned i32.
+    if (size > 0xffffffff) throw RangeError('String is too long');
+    return _JoinedString(this, other, size);
+  }
+}
+
+/// Concatenating the next UTF-8 decoder chunk only links the operands. The
+/// first consumer that needs code units materializes the final string once.
+final class _JoinedString extends EmbedderString {
+  @override
+  final int length;
+  @override
+  final bool _isLatin1;
+  EmbedderString _left;
+  EmbedderString? _right;
+
+  _JoinedString(this._left, EmbedderString right, this.length)
+    : _right = right,
+      _isLatin1 = _left._isLatin1 && right._isLatin1;
+
+  @override
+  WasmStringImplementation get flat {
+    if (_right == null) return _left as WasmStringImplementation;
+    final bytes = _isLatin1 ? WasmArray<WasmI8>(length) : null;
+    final units = bytes == null ? WasmArray<WasmI16>(length) : null;
+
+    // Visit the right side first and fill backwards. A long left-associated
+    // series of appends takes constant traversal stack space.
+    final pending = <EmbedderString>[this];
+    var offset = length;
+    while (pending.isNotEmpty) {
+      final node = pending.removeLast();
+      if (node is _JoinedString) {
+        pending.add(node._left);
+        if (node._right case final right?) pending.add(right);
+      } else {
+        final leaf = node as WasmStringImplementation;
+        offset -= leaf.length;
+        if (bytes != null) {
+          bytes.copyTyped(
+            offset,
+            (leaf as Latin1String).codeUnits,
+            0,
+            leaf.length,
+          );
+        } else {
+          leaf.writeIntoCharArray(units!, offset, 0, leaf.length);
+        }
+      }
+    }
+    final result = bytes != null
+        ? Latin1String.unsafeWrap(bytes)
+        : Utf16String.unsafeWrap(units!);
+    _left = result;
+    _right = null;
+    return result;
+  }
+}
+
+/// A flat string for operations on the backing code units.
+sealed class WasmStringImplementation extends EmbedderString {
+  const WasmStringImplementation._();
+
+  @override
+  bool get _isLatin1 => this is Latin1String;
+  @override
+  WasmStringImplementation get flat => this;
 
   int codeUnitAtUnchecked(int offset);
   void writeIntoCharArray(
@@ -210,7 +288,7 @@ sealed class WasmStringImplementation {
   }
 
   static WasmStringImplementation fromExtern(WasmExternRef? ref) {
-    return ref!.internalize().toObject() as WasmStringImplementation;
+    return EmbedderString.fromExtern(ref).flat;
   }
 
   /// Copies the code units into a plain Dart string (used at API boundaries,

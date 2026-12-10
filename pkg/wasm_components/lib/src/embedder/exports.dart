@@ -216,7 +216,7 @@ WasmF64 doubleParseInfallible(WasmExternRef? string) {
 
 @pragma('wasm:export')
 WasmI32 stringLength(WasmExternRef? string) {
-  return WasmStringImplementation.fromExtern(string).length.toWasmI32();
+  return EmbedderString.fromExtern(string).length.toWasmI32();
 }
 
 @pragma('wasm:export')
@@ -286,8 +286,8 @@ WasmExternRef stringToUpperCase(WasmExternRef? string) {
 
 @pragma('wasm:export')
 WasmExternRef stringConcat(WasmExternRef? a, WasmExternRef? b) {
-  return WasmStringImplementation.fromExtern(a)
-      .concat(WasmStringImplementation.fromExtern(b))
+  return EmbedderString.fromExtern(a)
+      .join(EmbedderString.fromExtern(b))
       .externalize();
 }
 
